@@ -11,17 +11,16 @@ public class ShopSystem : MonoBehaviour
     private int shopSlotCount = 5;
     private int refreshCost = 1;
 
-    // 캐릭터 풀
-    private List<CharacterData> followerPool;
-    private List<CharacterData> spiritPool;
+    // 캐릭터 풀 (CharacterDataSO)
+    private List<CharacterDataSO> followerPool;
+    private List<CharacterDataSO> spiritPool;
 
     void Start()
     {
         gameManager = BackendGameManager.Instance;
 
-        // 캐릭터 풀 초기화
-        followerPool = CharacterDatabase.GetAllCharacters();
-        spiritPool = CharacterDatabase.GetSpiritCharacters();
+        // 캐릭터 풀 초기화 (Resources에서 로드)
+        InitializeCharacterPools();
 
         // 이벤트 구독
         if (gameManager != null)
@@ -36,6 +35,33 @@ public class ShopSystem : MonoBehaviour
         {
             gameManager.OnShopPhaseStart -= OnShopPhaseStart;
         }
+    }
+
+    // ============================================
+    // 캐릭터 풀 초기화
+    // ============================================
+
+    private void InitializeCharacterPools()
+    {
+        // Resources/Characters/ 폴더에서 모든 CharacterDataSO 로드
+        CharacterDataSO[] allCharacters = Resources.LoadAll<CharacterDataSO>("Characters");
+
+        followerPool = new List<CharacterDataSO>();
+        spiritPool = new List<CharacterDataSO>();
+
+        foreach (var characterData in allCharacters)
+        {
+            if (characterData.characterType == CharacterType.Spirit)
+            {
+                spiritPool.Add(characterData);
+            }
+            else
+            {
+                followerPool.Add(characterData);
+            }
+        }
+
+        Debug.Log($"캐릭터 풀 초기화 완료: 신도자 {followerPool.Count}개, 신령 {spiritPool.Count}개");
     }
 
     // ============================================
@@ -71,7 +97,7 @@ public class ShopSystem : MonoBehaviour
         // 신도자 카드 랜덤 생성
         for (int i = 0; i < shopSlotCount; i++)
         {
-            CharacterData character = GetRandomFollower();
+            CharacterInstance character = GetRandomFollower();
             if (character != null)
             {
                 currentShop.availableCharacters.Add(character);
@@ -92,23 +118,25 @@ public class ShopSystem : MonoBehaviour
         return true;
     }
 
-    private CharacterData GetRandomFollower()
+    private CharacterInstance GetRandomFollower()
     {
         if (followerPool.Count == 0) return null;
 
         // 라운드에 따라 더 강한 카드가 나올 확률 증가 (간단한 구현)
-        var availableFollowers = followerPool.ToList();
-        int randomIndex = Random.Range(0, availableFollowers.Count);
+        int randomIndex = Random.Range(0, followerPool.Count);
+        CharacterDataSO selectedData = followerPool[randomIndex];
 
-        return availableFollowers[randomIndex].Clone();
+        return selectedData.CreateInstance();
     }
 
-    private CharacterData GetRandomSpirit()
+    private CharacterInstance GetRandomSpirit()
     {
         if (spiritPool.Count == 0) return null;
 
         int randomIndex = Random.Range(0, spiritPool.Count);
-        return spiritPool[randomIndex].Clone();
+        CharacterDataSO selectedData = spiritPool[randomIndex];
+
+        return selectedData.CreateInstance();
     }
 
     // ============================================
@@ -123,7 +151,7 @@ public class ShopSystem : MonoBehaviour
             return false;
         }
 
-        CharacterData character = currentShop.availableCharacters[slotIndex];
+        CharacterInstance character = currentShop.availableCharacters[slotIndex];
 
         // 골드 체크
         if (gameManager.currentPlayerDeck.gold < character.buyCost)
@@ -141,7 +169,7 @@ public class ShopSystem : MonoBehaviour
 
         // 구매 처리
         gameManager.SpendGold(character.buyCost);
-        CharacterData purchasedCharacter = character.Clone();
+        CharacterInstance purchasedCharacter = character.Clone();
         gameManager.currentPlayerDeck.ownedCharacters.Add(purchasedCharacter);
 
         // 🎯 자동 배치 (신령은 맨 앞, 일반 캐릭터는 맨 뒤)
@@ -186,7 +214,7 @@ public class ShopSystem : MonoBehaviour
             return false;
         }
 
-        CharacterData spirit = currentShop.availableSpirit;
+        CharacterInstance spirit = currentShop.availableSpirit;
 
         // 골드 체크
         if (gameManager.currentPlayerDeck.gold < spirit.buyCost)
@@ -201,7 +229,11 @@ public class ShopSystem : MonoBehaviour
 
         // 구매 처리
         gameManager.SpendGold(spirit.buyCost);
-        gameManager.currentPlayerDeck.ownedCharacters.Add(spirit.Clone());
+        CharacterInstance purchasedSpirit = spirit.Clone();
+        gameManager.currentPlayerDeck.ownedCharacters.Add(purchasedSpirit);
+
+        // 맨 앞에 배치
+        gameManager.currentPlayerDeck.currentFormation.Insert(0, purchasedSpirit);
 
         Debug.Log($"{spirit.name} 구매 완료!");
 
@@ -215,7 +247,7 @@ public class ShopSystem : MonoBehaviour
     // 카드 판매
     // ============================================
 
-    public bool SellCharacter(CharacterData character)
+    public bool SellCharacter(CharacterInstance character)
     {
         if (!gameManager.currentPlayerDeck.ownedCharacters.Contains(character))
         {
@@ -226,7 +258,18 @@ public class ShopSystem : MonoBehaviour
         // 판매 가격 (구매 가격의 50%)
         int sellPrice = Mathf.Max(1, character.buyCost / 2);
 
-        // 특수 스킬 발동 체크
+        // 🎯 판매 시 스킬 트리거 (OnSell 패시브)
+        if (SkillExecutor.Instance != null)
+        {
+            SkillExecutor.Instance.ApplyPassiveSkills(
+                character,
+                PassiveTriggerType.OnSell,
+                gameManager.currentPlayerDeck.currentFormation,
+                new List<CharacterInstance>()
+            );
+        }
+
+        // 특수 스킬 발동 체크 (기존 로직)
         CheckSellSkill(character, ref sellPrice);
 
         gameManager.AddGold(sellPrice);
@@ -242,7 +285,7 @@ public class ShopSystem : MonoBehaviour
     // 진화 체크
     // ============================================
 
-    private void CheckEvolution(CharacterData character)
+    private void CheckEvolution(CharacterInstance character)
     {
         // 검사 진화 (스탯 기반)
         if (character.evolutionType == EvolutionType.Swordsman)
@@ -264,9 +307,9 @@ public class ShopSystem : MonoBehaviour
         // 마법사 진화 (속성 기반)
         if (character.evolutionType == EvolutionType.Mage)
         {
-            int iceCount = CountAttributeInFormation("Ice");
-            int fireCount = CountAttributeInFormation("Fire");
-            int lightningCount = CountAttributeInFormation("Lightning");
+            int iceCount = CountElementInFormation(ElementType.Ice);
+            int fireCount = CountElementInFormation(ElementType.Fire);
+            int lightningCount = CountElementInFormation(ElementType.Lightning);
 
             if (iceCount >= 3)
             {
@@ -286,7 +329,7 @@ public class ShopSystem : MonoBehaviour
         if (character.evolutionType == EvolutionType.Researcher)
         {
             // 영혼 속성 발견시
-            if (HasAttributeInOwned("Soul"))
+            if (HasElementInOwned(ElementType.Soul))
             {
                 EvolveCharacter(character, EvolutionType.Spiritist);
             }
@@ -311,17 +354,14 @@ public class ShopSystem : MonoBehaviour
         }
     }
 
-    private void EvolveCharacter(CharacterData character, EvolutionType newType)
+    private void EvolveCharacter(CharacterInstance character, EvolutionType newType)
     {
         character.evolutionType = newType;
 
         // 진화에 따른 스탯 증가
-        character.baseAttack += 5;
-        character.baseHealth += 5;
-        character.baseSpeed += 2;
-        character.currentAttack = character.baseAttack;
-        character.currentHealth = character.baseHealth;
-        character.currentSpeed = character.baseSpeed;
+        character.currentAttack += 5;
+        character.currentHealth += 5;
+        character.currentSpeed += 2;
 
         Debug.Log($"{character.name}이(가) {newType}(으)로 진화했습니다!");
 
@@ -329,25 +369,25 @@ public class ShopSystem : MonoBehaviour
         ApplyEvolutionEffects(character, newType);
     }
 
-    private void ApplyEvolutionEffects(CharacterData character, EvolutionType type)
+    private void ApplyEvolutionEffects(CharacterInstance character, EvolutionType type)
     {
         switch (type)
         {
             case EvolutionType.IceMage:
-                if (!character.attributes.Contains("Ice"))
-                    character.attributes.Add("Ice");
+                if (!character.elements.Contains(ElementType.Ice))
+                    character.elements.Add(ElementType.Ice);
                 character.skillDescription = "아군 행동시 앞 적에게 빙결 부여";
                 break;
 
             case EvolutionType.FireMage:
-                if (!character.attributes.Contains("Fire"))
-                    character.attributes.Add("Fire");
+                if (!character.elements.Contains(ElementType.Fire))
+                    character.elements.Add(ElementType.Fire);
                 character.skillDescription = "아군 행동시 앞 적에게 화상 부여";
                 break;
 
             case EvolutionType.LightningMage:
-                if (!character.attributes.Contains("Lightning"))
-                    character.attributes.Add("Lightning");
+                if (!character.elements.Contains(ElementType.Lightning))
+                    character.elements.Add(ElementType.Lightning);
                 character.skillDescription = "아군 행동시 앞 적에게 번개 부여";
                 break;
 
@@ -367,7 +407,6 @@ public class ShopSystem : MonoBehaviour
 
             case EvolutionType.Alchemist:
                 character.skillDescription = "상점에서 캐릭터 합치기 가능";
-                // 합치기 UI 활성화 필요
                 break;
 
             case EvolutionType.Spiritist:
@@ -388,7 +427,7 @@ public class ShopSystem : MonoBehaviour
     // 특수 스킬 처리
     // ============================================
 
-    private void CheckSellSkill(CharacterData character, ref int sellPrice)
+    private void CheckSellSkill(CharacterInstance character, ref int sellPrice)
     {
         // 몰락한 귀족, 주인 잃은 병사 등의 판매시 골드 획득 스킬
         if (character.name.Contains("귀족") || character.name.Contains("병사"))
@@ -397,28 +436,29 @@ public class ShopSystem : MonoBehaviour
         }
 
         // 근육질 노예 - 판매시 신령 스탯 영구 증가
+        // 이것도 패시브 스킬로 처리 가능하지만, 기존 로직 유지
         if (character.name.Contains("근육질 노예"))
         {
-            var spirit = gameManager.currentPlayerDeck.ownedCharacters.Find(c => c.type == CharacterType.Spirit);
+            var spirit = gameManager.currentPlayerDeck.ownedCharacters.Find(
+                c => c.type == CharacterType.Spirit
+            );
+        
             if (spirit != null)
             {
                 if (character.name.Contains("공격"))
                 {
-                    spirit.baseAttack += 2;
                     spirit.currentAttack += 2;
-                    Debug.Log($"{spirit.name}의 공격력이 영구 증가!");
+                    Debug.Log($"<color=yellow>{spirit.name}의 공격력이 영구 증가! (+2)</color>");
                 }
                 else if (character.name.Contains("체력"))
                 {
-                    spirit.baseHealth += 2;
                     spirit.currentHealth += 2;
-                    Debug.Log($"{spirit.name}의 체력이 영구 증가!");
+                    Debug.Log($"<color=yellow>{spirit.name}의 체력이 영구 증가! (+2)</color>");
                 }
                 else if (character.name.Contains("속도"))
                 {
-                    spirit.baseSpeed += 2;
                     spirit.currentSpeed += 2;
-                    Debug.Log($"{spirit.name}의 속도가 영구 증가!");
+                    Debug.Log($"<color=yellow>{spirit.name}의 속도가 영구 증가! (+2)</color>");
                 }
             }
         }
@@ -428,7 +468,7 @@ public class ShopSystem : MonoBehaviour
     // 카드 합치기 (연금술사)
     // ============================================
 
-    public bool MergeCharacters(CharacterData char1, CharacterData char2)
+    public bool MergeCharacters(CharacterInstance char1, CharacterInstance char2)
     {
         // 연금술사가 있는지 체크
         bool hasAlchemist = gameManager.currentPlayerDeck.ownedCharacters.Any(
@@ -449,18 +489,15 @@ public class ShopSystem : MonoBehaviour
         }
 
         // 합치기 (스탯 합산)
-        char1.baseAttack += char2.baseAttack / 2;
-        char1.baseHealth += char2.baseHealth / 2;
-        char1.baseSpeed += char2.baseSpeed / 2;
-        char1.currentAttack = char1.baseAttack;
-        char1.currentHealth = char1.baseHealth;
-        char1.currentSpeed = char1.baseSpeed;
+        char1.currentAttack += char2.baseAttack / 2;
+        char1.currentHealth += char2.baseHealth / 2;
+        char1.currentSpeed += char2.baseSpeed / 2;
 
         // 속성 합치기
-        foreach (var attr in char2.attributes)
+        foreach (var element in char2.elements)
         {
-            if (!char1.attributes.Contains(attr))
-                char1.attributes.Add(attr);
+            if (!char1.elements.Contains(element))
+                char1.elements.Add(element);
         }
 
         // 두 번째 캐릭터 제거
@@ -476,20 +513,20 @@ public class ShopSystem : MonoBehaviour
     // 유틸리티
     // ============================================
 
-    private int CountAttributeInFormation(string attribute)
+    private int CountElementInFormation(ElementType element)
     {
         int count = 0;
         foreach (var character in gameManager.currentPlayerDeck.currentFormation)
         {
-            if (character.attributes.Contains(attribute))
+            if (character.elements.Contains(element))
                 count++;
         }
         return count;
     }
 
-    private bool HasAttributeInOwned(string attribute)
+    private bool HasElementInOwned(ElementType element)
     {
-        return gameManager.currentPlayerDeck.ownedCharacters.Any(c => c.attributes.Contains(attribute));
+        return gameManager.currentPlayerDeck.ownedCharacters.Any(c => c.elements.Contains(element));
     }
 
     public ShopData GetCurrentShop()

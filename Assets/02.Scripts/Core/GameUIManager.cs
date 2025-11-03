@@ -199,7 +199,7 @@ public class GameUIManager : MonoBehaviour
         // 상점 카드 생성
         for (int i = 0; i < shop.availableCharacters.Count; i++)
         {
-            CharacterData character = shop.availableCharacters[i];
+            CharacterInstance character = shop.availableCharacters[i];
             GameObject cardObj = Instantiate(cardPrefab, shopCardContainer);
 
             // 카드 정보 표시
@@ -268,7 +268,7 @@ public class GameUIManager : MonoBehaviour
 
             if (i < gameManager.currentPlayerDeck.currentFormation.Count)
             {
-                CharacterData character = gameManager.currentPlayerDeck.currentFormation[i];
+                CharacterInstance character = gameManager.currentPlayerDeck.currentFormation[i];
 
                 Text slotText = slotObj.GetComponentInChildren<Text>();
                 if (slotText != null)
@@ -401,7 +401,7 @@ public class GameUIManager : MonoBehaviour
     // 카드 상세 정보 (추가 기능)
     // ============================================
 
-    public void ShowCharacterDetail(CharacterData character)
+    public void ShowCharacterDetail(CharacterInstance character)
     {
         // 캐릭터 상세 정보 팝업 표시
         string detail = $"이름: {character.name}\n" +
@@ -412,9 +412,9 @@ public class GameUIManager : MonoBehaviour
                        $"속도: {character.currentSpeed}\n" +
                        $"스킬: {character.skillDescription}\n";
 
-        if (character.attributes.Count > 0)
+        if (character.elements.Count > 0)
         {
-            detail += $"속성: {string.Join(", ", character.attributes)}";
+            detail += $"속성: {string.Join(", ", character.elements)}";
         }
 
         Debug.Log(detail);

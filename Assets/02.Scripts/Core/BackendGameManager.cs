@@ -107,14 +107,18 @@ public class BackendGameManager : MonoBehaviour
             gold = config.startGold,
             health = config.startHealth,
             round = 1,
-            ownedCharacters = new List<CharacterData>(),
-            currentFormation = new List<CharacterData>()
+            ownedCharacters = new List<CharacterInstance>(),
+            currentFormation = new List<CharacterInstance>()
         };
-        
-        // 시작 캐릭터 지급 (예시)
-        var startCharacter = CharacterDatabase.GetAllCharacters()[0].Clone();
-        currentPlayerDeck.ownedCharacters.Add(startCharacter);
-        
+
+        // 시작 캐릭터 지급 (예시 - CharacterDataSO를 로드해야 함)
+        CharacterDataSO startCharacterData = Resources.Load<CharacterDataSO>("Characters/Character_Swordsman");
+        if (startCharacterData != null)
+        {
+            var startCharacter = startCharacterData.CreateInstance();
+            currentPlayerDeck.ownedCharacters.Add(startCharacter);
+        }
+
         SavePlayerDeck();
     }
     
@@ -216,14 +220,14 @@ public class BackendGameManager : MonoBehaviour
             round = 1
         };
         
-        // AI 기본 캐릭터 추가
-        var characters = CharacterDatabase.GetAllCharacters();
-        for(int i = 0; i < 3; i++)
+        // AI 기본 캐릭터 추가 (CharacterDataSO에서 로드)
+        CharacterDataSO[] allCharacters = Resources.LoadAll<CharacterDataSO>("Characters");
+        for(int i = 0; i < 3 && i < allCharacters.Length; i++)
         {
-            var randomChar = characters[UnityEngine.Random.Range(0, characters.Count)].Clone();
+            var randomChar = allCharacters[UnityEngine.Random.Range(0, allCharacters.Length)].CreateInstance();
             aiDeck.currentFormation.Add(randomChar);
         }
-        
+
         return aiDeck;
     }
     
@@ -386,7 +390,7 @@ public class BackendGameManager : MonoBehaviour
         return currentPlayerDeck.currentFormation.Count < config.maxFormationSlots;
     }
     
-    public void AddToFormation(CharacterData character)
+    public void AddToFormation(CharacterInstance character)
     {
         if(CanAddToFormation())
         {
@@ -396,7 +400,7 @@ public class BackendGameManager : MonoBehaviour
                 // 기존 신령 제거
                 currentPlayerDeck.currentFormation.RemoveAll(c => c.type == CharacterType.Spirit);
             }
-            
+
             currentPlayerDeck.currentFormation.Add(character);
             UpdatePlayerDeck();
         }

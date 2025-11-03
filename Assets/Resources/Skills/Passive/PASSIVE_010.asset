@@ -1,0 +1,39 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 0}
+  m_Name: PASSIVE_010
+  m_EditorClassIdentifier: Assembly-CSharp::PassiveSkillDataSO
+  skillID: PASSIVE_010
+  skillName: "\uAD50\uC12D\uC758 \uB2EC\uC778"
+  description: "\uD134 \uC885\uB8CC\uC2DC 1-3\uACE8\uB4DC \uD68D\uB4DD"
+  skillIcon: {fileID: 0}
+  triggerType: 2
+  effects:
+  - effectType: 0
+    statType: 0
+    modifierType: 0
+    boostValue: 0
+    requiresCondition: 0
+    condition:
+      conditionType: 0
+      comparison: 2
+      value: 0
+      requiredBuff: 0
+      requiredElement: 0
+      minAlliesAlive: 0
+      maxAlliesAlive: 99
+    specialEffect: 13
+    specialValue: 3
+    grantElement: 0
+    targetPosition: -1
+    affectAllAllies: 0
+  conditions: []

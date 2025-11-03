@@ -1,0 +1,47 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: bb2549043dac590449a951922e705bac, type: 3}
+  m_Name: SKILL_018
+  m_EditorClassIdentifier: 
+  skillID: SKILL_018
+  skillName: "\uD558\uB298\uC758 \uC6B4\uBA85"
+  description: "\uC2E0\uB839 \uC18D\uB3C4 \uC601\uAD6C +3"
+  skillIcon: {fileID: 0}
+  triggerType: 0
+  triggerChance: 1
+  cooldown: 0
+  targetType: 12
+  maxTargets: 1
+  canTargetSelf: 0
+  effects:
+  - effectType: 4
+    damageCalcType: 0
+    flatValue: 0
+    percentValue: 0
+    percentBasedOn: 0
+    buffType: 0
+    buffDuration: 0
+    buffStack: 0
+    statType: 2
+    modifierType: 0
+    statChangeValue: 3
+    isPermanent: 1
+    specialEffect: 0
+    specialValue: 0
+    specialFloatValue: 0
+    affectAllAllies: 0
+    affectSelf: 0
+    targetPosition: -1
+    grantElement: 0
+  effectPrefab: {fileID: 0}
+  soundEffect: {fileID: 0}
+  skillColor: {r: 1, g: 1, b: 1, a: 1}

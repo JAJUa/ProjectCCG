@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project version="4">
+  <component name="Encoding">
+    <file url="file://$PROJECT_DIR$/Assets/02.Scripts/Core/BackendGameManager.cs" charset="x-windows-949" />
+    <file url="file://$PROJECT_DIR$/Assets/02.Scripts/Core/CardGameCore.cs" charset="x-windows-949" />
+    <file url="file://$PROJECT_DIR$/Assets/02.Scripts/Core/CharacterDataSO.cs" charset="x-windows-949" />
+    <file url="file://$PROJECT_DIR$/Assets/02.Scripts/Core/GameUIManager.cs" charset="x-windows-949" />
+    <file url="file://$PROJECT_DIR$/Assets/02.Scripts/Core/SkillDataSO.cs" charset="x-windows-949" />
+    <file url="file://$PROJECT_DIR$/Assets/02.Scripts/Core/SkillSystem.cs" charset="x-windows-949" />
+  </component>
+</project>

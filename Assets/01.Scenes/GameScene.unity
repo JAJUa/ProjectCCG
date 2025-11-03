@@ -831,8 +831,8 @@ Camera:
   m_GameObject: {fileID: 468495427}
   m_Enabled: 1
   serializedVersion: 2
-  m_ClearFlags: 1
-  m_BackGroundColor: {r: 0.19215687, g: 0.3019608, b: 0.4745098, a: 0}
+  m_ClearFlags: 2
+  m_BackGroundColor: {r: 0.1605744, g: 0.14462441, b: 0.24528301, a: 0}
   m_projectionMatrixMode: 1
   m_GateFitMode: 2
   m_FOVAxisMode: 0
@@ -2732,7 +2732,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: 45.36989, y: 153}
+  m_AnchoredPosition: {x: 17, y: 470}
   m_SizeDelta: {x: 90.7345, y: 87.3345}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1586057960
@@ -2830,6 +2830,7 @@ GameObject:
   - component: {fileID: 1745460520}
   - component: {fileID: 1745460519}
   - component: {fileID: 1745460518}
+  - component: {fileID: 1745460523}
   m_Layer: 0
   m_Name: GameManager
   m_TagString: Untagged
@@ -2965,6 +2966,19 @@ Transform:
   m_Children: []
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1745460523
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1745460517}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 638289f682eb74044980981cf67bec67, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  showDetailedLogs: 1
 --- !u!1 &1768431603
 GameObject:
   m_ObjectHideFlags: 0

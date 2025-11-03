@@ -29,7 +29,7 @@ public class CardUI : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler, 
     public Color evolutionColor = new Color(0.5f, 0.8f, 1f);
 
     // 카드 데이터
-    private CharacterData characterData;
+    private CharacterInstance characterData;
     private System.Action<CardUI> onCardClicked;
     private bool isSelected = false;
     private bool isInteractable = true;
@@ -56,7 +56,7 @@ public class CardUI : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler, 
     // 카드 초기화
     // ============================================
 
-    public void Initialize(CharacterData data, System.Action<CardUI> clickCallback = null)
+    public void Initialize(CharacterInstance data, System.Action<CardUI> clickCallback = null)
     {
         characterData = data;
         onCardClicked = clickCallback;
@@ -119,48 +119,48 @@ public class CardUI : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler, 
         }
 
         // 속성 아이콘 생성
-        foreach (string attribute in characterData.attributes)
+        foreach (ElementType element in characterData.elements)
         {
             GameObject icon = Instantiate(attributeIconPrefab, attributeContainer.transform);
             Image iconImage = icon.GetComponent<Image>();
 
             if (iconImage != null)
             {
-                iconImage.color = GetAttributeColor(attribute);
+                iconImage.color = GetAttributeColor(element);
             }
 
             Text iconText = icon.GetComponentInChildren<Text>();
             if (iconText != null)
             {
-                iconText.text = GetAttributeSymbol(attribute);
+                iconText.text = GetAttributeSymbol(element);
             }
         }
     }
 
-    private Color GetAttributeColor(string attribute)
+    private Color GetAttributeColor(ElementType element)
     {
-        switch (attribute)
+        switch (element)
         {
-            case "Ice": return new Color(0.5f, 0.8f, 1f);
-            case "Fire": return new Color(1f, 0.4f, 0.2f);
-            case "Lightning": return new Color(1f, 1f, 0.3f);
-            case "Soul": return new Color(0.7f, 0.5f, 0.9f);
-            case "Time": return new Color(0.8f, 0.8f, 0.8f);
-            case "Luck": return new Color(0.2f, 1f, 0.5f);
+            case ElementType.Ice: return new Color(0.5f, 0.8f, 1f);
+            case ElementType.Fire: return new Color(1f, 0.4f, 0.2f);
+            case ElementType.Lightning: return new Color(1f, 1f, 0.3f);
+            case ElementType.Soul: return new Color(0.7f, 0.5f, 0.9f);
+            case ElementType.Time: return new Color(0.8f, 0.8f, 0.8f);
+            case ElementType.Luck: return new Color(0.2f, 1f, 0.5f);
             default: return Color.white;
         }
     }
 
-    private string GetAttributeSymbol(string attribute)
+    private string GetAttributeSymbol(ElementType element)
     {
-        switch (attribute)
+        switch (element)
         {
-            case "Ice": return "❄";
-            case "Fire": return "🔥";
-            case "Lightning": return "⚡";
-            case "Soul": return "👻";
-            case "Time": return "⏰";
-            case "Luck": return "🍀";
+            case ElementType.Ice: return "❄";
+            case ElementType.Fire: return "🔥";
+            case ElementType.Lightning: return "⚡";
+            case ElementType.Soul: return "👻";
+            case ElementType.Time: return "⏰";
+            case ElementType.Luck: return "🍀";
             default: return "?";
         }
     }
@@ -383,7 +383,7 @@ public class CardUI : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler, 
     // 공개 메서드
     // ============================================
 
-    public CharacterData GetCharacterData()
+    public CharacterInstance GetCharacterData()
     {
         return characterData;
     }
@@ -434,206 +434,5 @@ public class CardUI : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler, 
         {
             glowEffect.SetActive(false);
         }
-    }
-}
-
-// ============================================
-// 전투 유닛 UI
-// ============================================
-
-public class BattleUnitUI : MonoBehaviour
-{
-    [Header("UI References")]
-    public Image unitIcon;
-    public Text nameText;
-    public Slider healthBar;
-    public Text healthText;
-    public Transform buffContainer;
-    public GameObject buffIconPrefab;
-
-    [Header("Effects")]
-    public GameObject damageTextPrefab;
-    public GameObject healEffectPrefab;
-    public GameObject deathEffectPrefab;
-    public Animator animator;
-
-    private CharacterData characterData;
-    private int maxHealth;
-
-    public void Initialize(CharacterData data)
-    {
-        characterData = data;
-        maxHealth = data.currentHealth;
-
-        UpdateDisplay();
-    }
-
-    public void UpdateDisplay()
-    {
-        if (characterData == null) return;
-
-        // 이름
-        if (nameText != null)
-            nameText.text = characterData.name;
-
-        // 체력 바
-        if (healthBar != null)
-        {
-            healthBar.maxValue = maxHealth;
-            healthBar.value = characterData.currentHealth;
-        }
-
-        if (healthText != null)
-            healthText.text = $"{characterData.currentHealth}/{maxHealth}";
-
-        // 버프 아이콘
-        UpdateBuffIcons();
-
-        // 사망 체크
-        if (characterData.currentHealth <= 0)
-        {
-            PlayDeathAnimation();
-        }
-    }
-
-    private void UpdateBuffIcons()
-    {
-        if (buffContainer == null) return;
-
-        // 기존 버프 아이콘 제거
-        foreach (Transform child in buffContainer)
-        {
-            Destroy(child.gameObject);
-        }
-
-        // 버프 아이콘 생성
-        foreach (var buff in characterData.buffs)
-        {
-            GameObject icon = Instantiate(buffIconPrefab, buffContainer);
-            Image iconImage = icon.GetComponent<Image>();
-
-            if (iconImage != null)
-            {
-                iconImage.color = GetBuffColor(buff.type);
-            }
-
-            Text stackText = icon.GetComponentInChildren<Text>();
-            if (stackText != null && buff.stack > 1)
-            {
-                stackText.text = buff.stack.ToString();
-            }
-        }
-    }
-
-    private Color GetBuffColor(BuffType type)
-    {
-        switch (type)
-        {
-            case BuffType.Freeze: return new Color(0.5f, 0.8f, 1f);
-            case BuffType.Burn: return new Color(1f, 0.4f, 0.2f);
-            case BuffType.Lightning: return new Color(1f, 1f, 0.3f);
-            case BuffType.Soul: return new Color(0.7f, 0.5f, 0.9f);
-            case BuffType.Madness: return new Color(1f, 0.2f, 0.2f);
-            case BuffType.Stun: return new Color(0.5f, 0.5f, 0.5f);
-            default: return Color.white;
-        }
-    }
-
-    public void PlayAttackAnimation()
-    {
-        if (animator != null)
-        {
-            animator.SetTrigger("Attack");
-        }
-    }
-
-    public void PlayDamageAnimation(int damage)
-    {
-        if (animator != null)
-        {
-            animator.SetTrigger("Hit");
-        }
-
-        ShowDamageText(damage);
-    }
-
-    private void ShowDamageText(int damage)
-    {
-        if (damageTextPrefab != null)
-        {
-            GameObject damageObj = Instantiate(damageTextPrefab, transform.position, Quaternion.identity);
-            Text damageText = damageObj.GetComponentInChildren<Text>();
-            if (damageText != null)
-            {
-                damageText.text = "-" + damage;
-            }
-
-            Destroy(damageObj, 1f);
-        }
-    }
-
-    public void PlayHealAnimation(int healAmount)
-    {
-        if (healEffectPrefab != null)
-        {
-            GameObject healObj = Instantiate(healEffectPrefab, transform.position, Quaternion.identity);
-            Destroy(healObj, 2f);
-        }
-
-        ShowHealText(healAmount);
-    }
-
-    private void ShowHealText(int heal)
-    {
-        if (damageTextPrefab != null)
-        {
-            GameObject healObj = Instantiate(damageTextPrefab, transform.position, Quaternion.identity);
-            Text healText = healObj.GetComponentInChildren<Text>();
-            if (healText != null)
-            {
-                healText.text = "+" + heal;
-                healText.color = Color.green;
-            }
-
-            Destroy(healObj, 1f);
-        }
-    }
-
-    private void PlayDeathAnimation()
-    {
-        if (animator != null)
-        {
-            animator.SetTrigger("Death");
-        }
-
-        if (deathEffectPrefab != null)
-        {
-            GameObject deathObj = Instantiate(deathEffectPrefab, transform.position, Quaternion.identity);
-            Destroy(deathObj, 2f);
-        }
-
-        // 페이드 아웃
-        StartCoroutine(FadeOut());
-    }
-
-    private IEnumerator FadeOut()
-    {
-        CanvasGroup canvasGroup = GetComponent<CanvasGroup>();
-        if (canvasGroup == null)
-        {
-            canvasGroup = gameObject.AddComponent<CanvasGroup>();
-        }
-
-        float duration = 1f;
-        float elapsed = 0f;
-
-        while (elapsed < duration)
-        {
-            elapsed += Time.deltaTime;
-            canvasGroup.alpha = 1f - (elapsed / duration);
-            yield return null;
-        }
-
-        gameObject.SetActive(false);
     }
 }

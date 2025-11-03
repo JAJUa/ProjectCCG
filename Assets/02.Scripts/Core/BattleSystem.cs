@@ -6,8 +6,8 @@ using UnityEngine;
 public class BattleSystem : MonoBehaviour
 {
     // 전투 중인 캐릭터들
-    private List<CharacterData> playerTeam;
-    private List<CharacterData> enemyTeam;
+    private List<CharacterInstance> playerTeam;
+    private List<CharacterInstance> enemyTeam;
 
     // 전투 로그
     private BattleResult battleResult;
@@ -22,7 +22,11 @@ public class BattleSystem : MonoBehaviour
     private GameUIManager uiManager;
 
     // 전투 UI 업데이트를 위한 이벤트
-    public System.Action<List<CharacterData>, List<CharacterData>> OnBattleUIUpdate;
+    public System.Action<List<CharacterInstance>, List<CharacterInstance>> OnBattleUIUpdate;
+
+    // 재행동 시스템
+    private Queue<(CharacterInstance, bool)> actionQueue = new Queue<(CharacterInstance, bool)>();
+    private bool hasImmediateAction = false;
 
     void Start()
     {
@@ -33,22 +37,22 @@ public class BattleSystem : MonoBehaviour
     // 전투 시작
     // ============================================
 
-    public void StartBattle(List<CharacterData> playerFormation, List<CharacterData> enemyFormation)
+    public void StartBattle(List<CharacterInstance> playerFormation, List<CharacterInstance> enemyFormation)
     {
         if (isBattleActive)
         {
-            Debug.LogWarning("⚠️ 이미 전투가 진행 중입니다");
+            Debug.LogWarning("이미 전투가 진행 중입니다");
             return;
         }
 
         // 팀 복사 (원본 데이터 보호)
-        playerTeam = new List<CharacterData>();
+        playerTeam = new List<CharacterInstance>();
         foreach (var character in playerFormation)
         {
             playerTeam.Add(character.Clone());
         }
 
-        enemyTeam = new List<CharacterData>();
+        enemyTeam = new List<CharacterInstance>();
         foreach (var character in enemyFormation)
         {
             enemyTeam.Add(character.Clone());
@@ -59,7 +63,7 @@ public class BattleSystem : MonoBehaviour
 
         // 🎯 전투 시작 로그 (상세)
         Debug.Log("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━");
-        Debug.Log("⚔️ <color=yellow><b>전투 시작!</b></color>");
+        Debug.Log("<color=yellow><b>전투 시작!</b></color>");
         Debug.Log("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━");
 
         Debug.Log("\n<color=cyan>【 아군 편성 】</color>");
@@ -70,8 +74,8 @@ public class BattleSystem : MonoBehaviour
                      $"[{c.type}] [{c.evolutionType}] " +
                      $"| ATK:{c.currentAttack} HP:{c.currentHealth} SPD:{c.currentSpeed} " +
                      $"| 스킬: {c.skillDescription}");
-            if (c.attributes.Count > 0)
-                Debug.Log($"     속성: {string.Join(", ", c.attributes)}");
+            if (c.elements.Count > 0)
+                Debug.Log($"     속성: {string.Join(", ", c.elements)}");
         }
 
         Debug.Log("\n<color=red>【 적군 편성 】</color>");
@@ -82,12 +86,163 @@ public class BattleSystem : MonoBehaviour
                      $"[{c.type}] [{c.evolutionType}] " +
                      $"| ATK:{c.currentAttack} HP:{c.currentHealth} SPD:{c.currentSpeed} " +
                      $"| 스킬: {c.skillDescription}");
-            if (c.attributes.Count > 0)
-                Debug.Log($"     속성: {string.Join(", ", c.attributes)}");
+            if (c.elements.Count > 0)
+                Debug.Log($"     속성: {string.Join(", ", c.elements)}");
         }
         Debug.Log("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n");
 
+        // 🎯 게임 시작 스킬 트리거
+        TriggerGameStartSkills();
+
         StartCoroutine(BattleLoop());
+    }
+
+    // ============================================
+    // 게임 시작 시 스킬 트리거
+    // ============================================
+
+    private void TriggerGameStartSkills()
+    {
+        Debug.Log("\n<color=cyan>━━━ 게임 시작 스킬 발동 ━━━</color>");
+        
+        if (SkillExecutor.Instance != null)
+        {
+            // 아군 게임 시작 스킬
+            foreach (var character in playerTeam.Where(c => c.isAlive))
+            {
+                SkillExecutor.Instance.TryTriggerSkills(
+                    character,
+                    SkillTriggerType.GameStart,
+                    playerTeam,
+                    enemyTeam
+                );
+                
+                SkillExecutor.Instance.ApplyPassiveSkills(
+                    character,
+                    PassiveTriggerType.GameStart,
+                    playerTeam,
+                    enemyTeam
+                );
+            }
+            
+            // 적군 게임 시작 스킬
+            foreach (var character in enemyTeam.Where(c => c.isAlive))
+            {
+                SkillExecutor.Instance.TryTriggerSkills(
+                    character,
+                    SkillTriggerType.GameStart,
+                    enemyTeam,
+                    playerTeam
+                );
+                
+                SkillExecutor.Instance.ApplyPassiveSkills(
+                    character,
+                    PassiveTriggerType.GameStart,
+                    enemyTeam,
+                    playerTeam
+                );
+            }
+        }
+    }
+
+    // ============================================
+    // 속도 공유 시스템
+    // ============================================
+
+    private void UpdateSpeedShare()
+    {
+        // 시계상 찾기 (속도 공유 스킬)
+        var clockmaker = playerTeam.FirstOrDefault(c => 
+            c.evolutionType == EvolutionType.Clockmaker && c.isAlive
+        );
+        
+        if (clockmaker != null)
+        {
+            // 모든 아군 속도 평균 계산
+            var aliveAllies = playerTeam.Where(a => a.isAlive).ToList();
+            if (aliveAllies.Count > 0)
+            {
+                float avgSpeed = (float)aliveAllies.Average(a => a.currentSpeed);
+                
+                foreach (var ally in aliveAllies)
+                {
+                    ally.currentSpeed = Mathf.RoundToInt(avgSpeed);
+                }
+                
+                Debug.Log($"<color=cyan>시계상 효과: 모든 아군 속도 공유! (평균: {avgSpeed:F1})</color>");
+            }
+        }
+        
+        // 적군도 동일하게 처리
+        var enemyClockmaker = enemyTeam.FirstOrDefault(c => 
+            c.evolutionType == EvolutionType.Clockmaker && c.isAlive
+        );
+        
+        if (enemyClockmaker != null)
+        {
+            var aliveEnemies = enemyTeam.Where(e => e.isAlive).ToList();
+            if (aliveEnemies.Count > 0)
+            {
+                float avgSpeed = (float)aliveEnemies.Average(e => e.currentSpeed);
+                
+                foreach (var enemy in aliveEnemies)
+                {
+                    enemy.currentSpeed = Mathf.RoundToInt(avgSpeed);
+                }
+            }
+        }
+    }
+
+    // ============================================
+    // 재행동 시스템
+    // ============================================
+
+    public void AddImmediateAction(CharacterInstance character, bool isPlayer)
+    {
+        Debug.Log($"<color=yellow>⚡ {character.name} 즉시 재행동!</color>");
+        hasImmediateAction = true;
+        actionQueue.Enqueue((character, isPlayer));
+    }
+
+    // ============================================
+    // 행동 순서 섞기
+    // ============================================
+
+    public void ShuffleActionOrder(List<(CharacterInstance, bool)> actionOrder)
+    {
+        // Fisher-Yates 셔플
+        System.Random rng = new System.Random();
+        int n = actionOrder.Count;
+        while (n > 1)
+        {
+            n--;
+            int k = rng.Next(n + 1);
+            var temp = actionOrder[k];
+            actionOrder[k] = actionOrder[n];
+            actionOrder[n] = temp;
+        }
+        
+        Debug.Log("<color=magenta>🌀 시간 균열 발동! 행동 순서 무작위 재배열!</color>");
+    }
+
+    // ============================================
+    // 시간 균열 트리거 체크
+    // ============================================
+
+    private bool CheckTimeRiftTrigger()
+    {
+        // 시간 균열 캐릭터가 있고 확률 체크
+        foreach (var character in playerTeam.Concat(enemyTeam))
+        {
+            if (character.isAlive && character.name.Contains("시간 균열"))
+            {
+                if (Random.value <= 0.3f) // 30% 확률
+                {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     // ============================================
@@ -98,6 +253,8 @@ public class BattleSystem : MonoBehaviour
     {
         int turnCount = 0;
         const int maxTurns = 100;
+
+        yield return new WaitForSeconds(actionDelay);
 
         while (isBattleActive && turnCount < maxTurns)
         {
@@ -110,8 +267,17 @@ public class BattleSystem : MonoBehaviour
             // 턴 시작 처리
             ProcessTurnStart();
 
+            // 🎯 속도 공유 업데이트
+            UpdateSpeedShare();
+
             // 행동 순서 결정 (속도 기반)
-            List<(CharacterData character, bool isPlayer)> actionOrder = DetermineActionOrder();
+            List<(CharacterInstance character, bool isPlayer)> actionOrder = DetermineActionOrder();
+
+            // 🎯 시간 균열 체크 (행동 순서 섞기)
+            if (CheckTimeRiftTrigger())
+            {
+                ShuffleActionOrder(actionOrder);
+            }
 
             Debug.Log("\n<color=magenta>【 행동 순서 】</color>");
             for (int i = 0; i < actionOrder.Count; i++)
@@ -135,14 +301,42 @@ public class BattleSystem : MonoBehaviour
                 // 기절 상태 체크
                 if (HasBuff(character, BuffType.Stun))
                 {
-                    Debug.Log($"<color=gray>💫 {character.name}은(는) 기절 상태로 행동 불가!</color>");
+                    Debug.Log($"<color=gray>{character.name}은(는) 기절 상태로 행동 불가!</color>");
                     AddBattleLog($"{character.name}은(는) 기절 상태입니다!");
                     yield return new WaitForSeconds(actionDelay);
                     continue;
                 }
 
+                // 패시브 스킬 적용 (턴 시작 시)
+                if (SkillExecutor.Instance != null)
+                {
+                    SkillExecutor.Instance.ApplyPassiveSkills(
+                        character, 
+                        PassiveTriggerType.TurnStart,
+                        isPlayer ? playerTeam : enemyTeam,
+                        isPlayer ? enemyTeam : playerTeam
+                    );
+                }
+
                 // 공격 실행
                 ExecuteAttack(character, isPlayer);
+
+                // 🎯 재행동 큐 처리
+                while (hasImmediateAction && actionQueue.Count > 0)
+                {
+                    var (immediateChar, immediateIsPlayer) = actionQueue.Dequeue();
+                    
+                    if (immediateChar.currentHealth > 0 && immediateChar.isAlive)
+                    {
+                        Debug.Log($"\n<color=yellow>━━━ 즉시 재행동! ━━━</color>");
+                        ExecuteAttack(immediateChar, immediateIsPlayer);
+                    }
+                    
+                    if (actionQueue.Count == 0)
+                        hasImmediateAction = false;
+                        
+                    yield return new WaitForSeconds(actionDelay);
+                }
 
                 // UI 업데이트
                 UpdateBattleUI();
@@ -181,9 +375,9 @@ public class BattleSystem : MonoBehaviour
     // 캐릭터 턴 로그
     // ============================================
 
-    private void LogCharacterTurn(CharacterData character, bool isPlayer)
+    private void LogCharacterTurn(CharacterInstance character, bool isPlayer)
     {
-        string team = isPlayer ? "<color=cyan>【아군】</color>" : "<color=red>【적군】</color>";
+        string team = isPlayer ? "<color=cyan> [아군] </color>" : "<color=red> [적군] </color>";
         Debug.Log($"{team} <b>{character.name}</b>의 차례!");
         Debug.Log($"  현재 스탯 → ATK:<color=yellow>{character.currentAttack}</color> " +
                  $"HP:<color=green>{character.currentHealth}</color> " +
@@ -259,9 +453,9 @@ public class BattleSystem : MonoBehaviour
     // 행동 순서 결정
     // ============================================
 
-    private List<(CharacterData character, bool isPlayer)> DetermineActionOrder()
+    private List<(CharacterInstance character, bool isPlayer)> DetermineActionOrder()
     {
-        List<(CharacterData, bool)> allCharacters = new List<(CharacterData, bool)>();
+        List<(CharacterInstance, bool)> allCharacters = new List<(CharacterInstance, bool)>();
 
         foreach (var character in playerTeam)
         {
@@ -279,7 +473,7 @@ public class BattleSystem : MonoBehaviour
         allCharacters.Sort((a, b) => b.Item1.currentSpeed.CompareTo(a.Item1.currentSpeed));
 
         // 속도가 2배 이상 차이나면 추가 행동
-        List<(CharacterData, bool)> finalOrder = new List<(CharacterData, bool)>();
+        List<(CharacterInstance, bool)> finalOrder = new List<(CharacterInstance, bool)>();
 
         foreach (var entry in allCharacters)
         {
@@ -293,7 +487,7 @@ public class BattleSystem : MonoBehaviour
                 if (entry.Item1.currentSpeed >= minOpponentSpeed * 2)
                 {
                     finalOrder.Add(entry);
-                    Debug.Log($"<color=yellow>⚡ {entry.Item1.name}은(는) 속도가 2배 이상 빨라 재행동!</color>");
+                    Debug.Log($"<color=yellow>{entry.Item1.name}은(는) 속도가 2배 이상 빨라 재행동!</color>");
                 }
             }
         }
@@ -305,26 +499,50 @@ public class BattleSystem : MonoBehaviour
     // 공격 실행
     // ============================================
 
-    private void ExecuteAttack(CharacterData attacker, bool isPlayerUnit)
+    private void ExecuteAttack(CharacterInstance attacker, bool isPlayerUnit)
     {
-        List<CharacterData> targets = isPlayerUnit ? enemyTeam : playerTeam;
-        CharacterData target = GetFrontTarget(targets);
+        List<CharacterInstance> targets = isPlayerUnit ? enemyTeam : playerTeam;
+        List<CharacterInstance> allies = isPlayerUnit ? playerTeam : enemyTeam;
+        CharacterInstance target = GetFrontTarget(targets);
 
         if (target == null) return;
 
         string attackerTeam = isPlayerUnit ? "<color=cyan>아군</color>" : "<color=red>적군</color>";
         string targetTeam = isPlayerUnit ? "<color=red>적군</color>" : "<color=cyan>아군</color>";
 
+        // 공격 전 스킬 트리거
+        if (SkillExecutor.Instance != null)
+        {
+            SkillExecutor.Instance.TryTriggerSkills(
+                attacker,
+                SkillTriggerType.OnAttack,
+                allies,
+                targets,
+                target
+            );
+        }
+
         int damage = CalculateDamage(attacker, target);
         int previousHealth = target.currentHealth;
         target.currentHealth -= damage;
         target.currentHealth = Mathf.Max(0, target.currentHealth);
 
-        Debug.Log($"⚔️ {attackerTeam} <b>{attacker.name}</b>이(가) {targetTeam} <b>{target.name}</b>을(를) 공격!");
+        Debug.Log($"{attackerTeam} <b>{attacker.name}</b>이(가) {targetTeam} <b>{target.name}</b>을(를) 공격!");
         Debug.Log($"   데미지: <color=red>{damage}</color> " +
                  $"| {target.name} HP: {previousHealth} → <color=red>{target.currentHealth}</color>");
 
         AddBattleLog($"{attacker.name}이(가) {target.name}에게 {damage} 데미지!");
+
+        // 피격 스킬 트리거
+        if (SkillExecutor.Instance != null && target.isAlive)
+        {
+            SkillExecutor.Instance.TryTriggerSkills(
+                target,
+                SkillTriggerType.OnHit,
+                isPlayerUnit ? enemyTeam : playerTeam,
+                isPlayerUnit ? playerTeam : enemyTeam
+            );
+        }
 
         // 속성 공격 적용
         ApplyElementalEffects(attacker, target);
@@ -332,16 +550,25 @@ public class BattleSystem : MonoBehaviour
         // 대상이 죽었는지 체크
         if (target.currentHealth <= 0)
         {
-            Debug.Log($"<color=red>💀 {target.name}이(가) 쓰러졌습니다!</color>");
+            Debug.Log($"<color=red>{target.name}이(가) 쓰러졌습니다!</color>");
             AddBattleLog($"{target.name}이(가) 쓰러졌습니다!");
+            
+            // 처치 스킬 트리거
+            if (SkillExecutor.Instance != null)
+            {
+                SkillExecutor.Instance.TryTriggerSkills(
+                    attacker,
+                    SkillTriggerType.OnKill,
+                    allies,
+                    targets
+                );
+            }
+            
             OnCharacterDeath(target, !isPlayerUnit);
         }
-
-        // 스킬 발동
-        TriggerSkills(attacker, target, isPlayerUnit);
     }
 
-    private CharacterData GetFrontTarget(List<CharacterData> targets)
+    private CharacterInstance GetFrontTarget(List<CharacterInstance> targets)
     {
         foreach (var target in targets)
         {
@@ -351,7 +578,7 @@ public class BattleSystem : MonoBehaviour
         return null;
     }
 
-    private int CalculateDamage(CharacterData attacker, CharacterData target)
+    private int CalculateDamage(CharacterInstance attacker, CharacterInstance target)
     {
         int baseDamage = attacker.currentAttack;
 
@@ -359,7 +586,7 @@ public class BattleSystem : MonoBehaviour
         if (HasBuff(attacker, BuffType.Madness))
         {
             int madnessBonus = Mathf.RoundToInt(baseDamage * 0.5f);
-            Debug.Log($"   <color=red>🔥 광기 효과!</color> 공격력 {baseDamage} → {baseDamage + madnessBonus}");
+            Debug.Log($"   <color=red>광기 효과!</color> 공격력 {baseDamage} → {baseDamage + madnessBonus}");
             baseDamage = Mathf.RoundToInt(baseDamage * 1.5f);
         }
 
@@ -367,7 +594,7 @@ public class BattleSystem : MonoBehaviour
         if (HasBuff(target, BuffType.Freeze))
         {
             int freezeBonus = Mathf.RoundToInt(baseDamage * 0.2f);
-            Debug.Log($"   <color=cyan>❄️ 빙결 추가 데미지!</color> +{freezeBonus}");
+            Debug.Log($"   <color=cyan>빙결 추가 데미지!</color> +{freezeBonus}");
             baseDamage = Mathf.RoundToInt(baseDamage * 1.2f);
         }
 
@@ -378,35 +605,35 @@ public class BattleSystem : MonoBehaviour
     // 속성 효과 적용
     // ============================================
 
-    private void ApplyElementalEffects(CharacterData attacker, CharacterData target)
+    private void ApplyElementalEffects(CharacterInstance attacker, CharacterInstance target)
     {
-        foreach (string attribute in attacker.attributes)
+        foreach (ElementType element in attacker.elements)
         {
-            switch (attribute)
+            switch (element)
             {
-                case "Ice":
+                case ElementType.Ice:
                     AddBuff(target, BuffType.Freeze, 2);
-                    Debug.Log($"   <color=cyan>❄️ 빙결 속성 공격!</color> {target.name}의 속도 감소");
+                    Debug.Log($"   <color=cyan>빙결 속성 공격!</color> {target.name}의 속도 감소");
                     AddBattleLog($"{target.name}이(가) 빙결 상태가 되었습니다!");
                     break;
 
-                case "Fire":
+                case ElementType.Fire:
                     AddBuff(target, BuffType.Burn, 3);
-                    Debug.Log($"   <color=red>🔥 화염 속성 공격!</color> {target.name}에게 지속 데미지");
+                    Debug.Log($"   <color=red>화염 속성 공격!</color> {target.name}에게 지속 데미지");
                     AddBattleLog($"{target.name}이(가) 화상 상태가 되었습니다!");
                     break;
 
-                case "Lightning":
+                case ElementType.Lightning:
                     AddBuff(target, BuffType.Lightning, -1, 1);
                     int lightningStack = GetBuffStack(target, BuffType.Lightning);
-                    Debug.Log($"   <color=yellow>⚡ 번개 속성 공격!</color> {target.name} 번개 스택: {lightningStack}/3");
+                    Debug.Log($"   <color=yellow>번개 속성 공격!</color> {target.name} 번개 스택: {lightningStack}/3");
                     AddBattleLog($"{target.name}에게 번개 ({lightningStack}/3)!");
 
                     if (lightningStack >= 3)
                     {
                         AddBuff(target, BuffType.Stun, 1);
                         RemoveBuff(target, BuffType.Lightning);
-                        Debug.Log($"   <color=yellow>💫 번개 3중첩!</color> {target.name} 기절!");
+                        Debug.Log($"   <color=yellow>번개 3중첩!</color> {target.name} 기절!");
                         AddBattleLog($"{target.name}이(가) 기절했습니다!");
                     }
                     break;
@@ -415,67 +642,10 @@ public class BattleSystem : MonoBehaviour
     }
 
     // ============================================
-    // 스킬 트리거
-    // ============================================
-
-    private void TriggerSkills(CharacterData attacker, CharacterData target, bool isPlayerUnit)
-    {
-        switch (attacker.evolutionType)
-        {
-            case EvolutionType.BerserkerSwordsman:
-                Debug.Log($"   <color=orange>🗡️ [광전사 스킬] 발동!</color>");
-                TriggerBerserkerSkill(attacker, isPlayerUnit);
-                break;
-
-            case EvolutionType.IceMage:
-                Debug.Log($"   <color=cyan>❄️ [빙결술사 스킬] 추가 빙결 효과</color>");
-                break;
-
-            case EvolutionType.FireMage:
-                Debug.Log($"   <color=red>🔥 [화염술사 스킬] 추가 화상 효과</color>");
-                break;
-
-            case EvolutionType.LightningMage:
-                Debug.Log($"   <color=yellow>⚡ [번개술사 스킬] 추가 번개 효과</color>");
-                break;
-
-            case EvolutionType.Gambler:
-                if (Random.value < 0.3f)
-                {
-                    int extraDamage = Random.Range(1, 4);
-                    target.currentHealth -= extraDamage;
-                    Debug.Log($"   <color=green>🎲 [도박사 스킬] 행운의 추가 공격! {extraDamage} 데미지</color>");
-                    AddBattleLog($"[도박] {target.name}에게 {extraDamage} 추가 데미지!");
-                }
-                break;
-        }
-    }
-
-    private void TriggerBerserkerSkill(CharacterData berserker, bool isPlayerUnit)
-    {
-        List<CharacterData> targets = isPlayerUnit ? enemyTeam : playerTeam;
-        int splashDamage = Mathf.RoundToInt(berserker.currentAttack * 0.5f);
-
-        int hitCount = 0;
-        foreach (var target in targets)
-        {
-            if (target.currentHealth > 0 && hitCount < 2)
-            {
-                int prevHP = target.currentHealth;
-                target.currentHealth -= splashDamage;
-                target.currentHealth = Mathf.Max(0, target.currentHealth);
-                Debug.Log($"      → {target.name}에게 광역 {splashDamage} 데미지! (HP: {prevHP} → {target.currentHealth})");
-                AddBattleLog($"[광전사] {target.name}에게 {splashDamage} 광역 데미지!");
-                hitCount++;
-            }
-        }
-    }
-
-    // ============================================
     // 버프/디버프 관리
     // ============================================
 
-    private void ProcessBuffs(CharacterData character)
+    private void ProcessBuffs(CharacterInstance character)
     {
         if (character.buffs.Count == 0) return;
 
@@ -487,9 +657,7 @@ public class BattleSystem : MonoBehaviour
             switch (buff.type)
             {
                 case BuffType.Freeze:
-                    int speedReduction = 2;
-                    character.currentSpeed = Mathf.Max(1, character.currentSpeed - speedReduction);
-                    Debug.Log($"    <color=cyan>❄️ 빙결</color>: 속도 -{speedReduction}");
+                    Debug.Log($"    <color=cyan>빙결</color>: 속도 감소 적용 중");
                     break;
 
                 case BuffType.Burn:
@@ -497,12 +665,12 @@ public class BattleSystem : MonoBehaviour
                     int prevHP = character.currentHealth;
                     character.currentHealth -= burnDamage;
                     character.currentHealth = Mathf.Max(0, character.currentHealth);
-                    Debug.Log($"    <color=red>🔥 화상</color>: {burnDamage} 데미지 (HP: {prevHP} → {character.currentHealth})");
+                    Debug.Log($"    <color=red>화상</color>: {burnDamage} 데미지 (HP: {prevHP} → {character.currentHealth})");
                     AddBattleLog($"{character.name}이(가) 화상으로 {burnDamage} 데미지!");
                     break;
 
                 case BuffType.Madness:
-                    Debug.Log($"    <color=red>😈 광기</color>: 공격력 +50%");
+                    Debug.Log($"    <color=red>광기</color>: 공격력 +50%");
                     break;
             }
 
@@ -514,6 +682,7 @@ public class BattleSystem : MonoBehaviour
                 {
                     buffsToRemove.Add(buff);
                     Debug.Log($"    {buff.type} 효과 종료");
+                    character.RemoveBuff(buff);
                 }
             }
         }
@@ -524,7 +693,7 @@ public class BattleSystem : MonoBehaviour
         }
     }
 
-    private void AddBuff(CharacterData character, BuffType type, int duration, int stack = 1)
+    private void AddBuff(CharacterInstance character, BuffType type, int duration, int stack = 1)
     {
         var existingBuff = character.buffs.Find(b => b.type == type);
 
@@ -536,23 +705,30 @@ public class BattleSystem : MonoBehaviour
         }
         else
         {
-            character.buffs.Add(new BuffData(type, duration, stack));
+            var newBuff = new BuffData(type, duration, stack);
+            character.buffs.Add(newBuff);
+            character.ApplyBuff(newBuff);
         }
     }
 
-    private bool HasBuff(CharacterData character, BuffType type)
+    private bool HasBuff(CharacterInstance character, BuffType type)
     {
         return character.buffs.Any(b => b.type == type);
     }
 
-    private int GetBuffStack(CharacterData character, BuffType type)
+    private int GetBuffStack(CharacterInstance character, BuffType type)
     {
         var buff = character.buffs.Find(b => b.type == type);
         return buff != null ? buff.stack : 0;
     }
 
-    private void RemoveBuff(CharacterData character, BuffType type)
+    private void RemoveBuff(CharacterInstance character, BuffType type)
     {
+        var buffsToRemove = character.buffs.FindAll(b => b.type == type);
+        foreach (var buff in buffsToRemove)
+        {
+            character.RemoveBuff(buff);
+        }
         character.buffs.RemoveAll(b => b.type == type);
     }
 
@@ -576,22 +752,68 @@ public class BattleSystem : MonoBehaviour
 
     private void ProcessTurnStart()
     {
-        // 턴 시작시 효과 처리
+        // 패시브 스킬 적용 (Always 타입)
+        if (SkillExecutor.Instance != null)
+        {
+            foreach (var character in playerTeam.Where(c => c.isAlive))
+            {
+                SkillExecutor.Instance.ApplyPassiveSkills(
+                    character,
+                    PassiveTriggerType.Always,
+                    playerTeam,
+                    enemyTeam
+                );
+            }
+            
+            foreach (var character in enemyTeam.Where(c => c.isAlive))
+            {
+                SkillExecutor.Instance.ApplyPassiveSkills(
+                    character,
+                    PassiveTriggerType.Always,
+                    enemyTeam,
+                    playerTeam
+                );
+            }
+        }
     }
 
     private void ProcessTurnEnd()
     {
         Debug.Log("\n<color=yellow>━━━ 턴 종료 효과 ━━━</color>");
 
-        // 턴 종료시 효과 처리
-        foreach (var character in playerTeam)
+        // 스킬 쿨다운 감소
+        foreach (var character in playerTeam.Concat(enemyTeam))
         {
-            if (character.evolutionType == EvolutionType.Negotiator && character.currentHealth > 0)
+            if (character.skills != null)
             {
-                int earnedGold = Random.Range(1, 4);
-                BackendGameManager.Instance.AddGold(earnedGold);
-                Debug.Log($"<color=green>💰 [교섭가]</color> {character.name}이(가) {earnedGold} 골드 획득!");
-                AddBattleLog($"[교섭가] {earnedGold} 골드 획득!");
+                foreach (var skill in character.skills)
+                {
+                    skill.ReduceCooldown();
+                }
+            }
+        }
+
+        // 턴 종료 패시브 스킬
+        if (SkillExecutor.Instance != null)
+        {
+            foreach (var character in playerTeam.Where(c => c.isAlive))
+            {
+                SkillExecutor.Instance.ApplyPassiveSkills(
+                    character,
+                    PassiveTriggerType.TurnEnd,
+                    playerTeam,
+                    enemyTeam
+                );
+            }
+            
+            foreach (var character in enemyTeam.Where(c => c.isAlive))
+            {
+                SkillExecutor.Instance.ApplyPassiveSkills(
+                    character,
+                    PassiveTriggerType.TurnEnd,
+                    enemyTeam,
+                    playerTeam
+                );
             }
         }
     }
@@ -600,23 +822,58 @@ public class BattleSystem : MonoBehaviour
     // 캐릭터 사망 처리
     // ============================================
 
-    private void OnCharacterDeath(CharacterData deadCharacter, bool isPlayerUnit)
+    private void OnCharacterDeath(CharacterInstance deadCharacter, bool isPlayerUnit)
     {
-        List<CharacterData> team = isPlayerUnit ? playerTeam : enemyTeam;
+        List<CharacterInstance> team = isPlayerUnit ? playerTeam : enemyTeam;
 
-        foreach (var character in team)
+        // 🎯 영혼이 죽었는지 체크
+        bool isSoul = deadCharacter.buffs.Any(b => b.type == BuffType.Soul);
+        
+        if (isSoul && SkillExecutor.Instance != null)
         {
-            if (character.evolutionType == EvolutionType.Spiritist && character.currentHealth > 0)
+            // 혼령 인도자 효과 (스탯 상속)
+            var inheritor = team.FirstOrDefault(c => 
+                c.isAlive && c.name.Contains("혼령 인도자")
+            );
+            
+            if (inheritor != null)
             {
-                CharacterData soul = deadCharacter.Clone();
-                soul.name = soul.name + " (영혼)";
-                soul.currentHealth = 1;
-                soul.buffs.Add(new BuffData(BuffType.Soul));
-                team.Add(soul);
+                inheritor.currentAttack += deadCharacter.currentAttack;
+                inheritor.currentHealth += deadCharacter.currentHealth;
+                inheritor.currentSpeed += deadCharacter.currentSpeed;
+                
+                Debug.Log($"<color=magenta>혼령 인도자가 {deadCharacter.name}의 스탯 흡수!</color>");
+                Debug.Log($"  ATK +{deadCharacter.currentAttack}, HP +{deadCharacter.currentHealth}, SPD +{deadCharacter.currentSpeed}");
+            }
+            
+            // 영혼 사망 이벤트 트리거
+            SkillExecutor.Instance.TriggerSoulDeathEvent(deadCharacter, team);
+        }
 
-                Debug.Log($"<color=magenta>👻 [영혼술사 스킬]</color> {character.name}이(가) {soul.name}을(를) 소환!");
-                AddBattleLog($"[영혼술사] {soul.name}을(를) 소환했습니다!");
-                break;
+        // 사망 스킬 트리거
+        if (SkillExecutor.Instance != null)
+        {
+            SkillExecutor.Instance.TryTriggerSkills(
+                deadCharacter,
+                SkillTriggerType.OnDeath,
+                team,
+                isPlayerUnit ? enemyTeam : playerTeam
+            );
+        }
+
+        // 아군/적군 사망에 대한 스킬 트리거
+        SkillTriggerType deathTrigger = isPlayerUnit ? SkillTriggerType.OnAllyDeath : SkillTriggerType.OnEnemyDeath;
+        
+        foreach (var character in team.Where(c => c.isAlive))
+        {
+            if (SkillExecutor.Instance != null)
+            {
+                SkillExecutor.Instance.TryTriggerSkills(
+                    character,
+                    deathTrigger,
+                    team,
+                    isPlayerUnit ? enemyTeam : playerTeam
+                );
             }
         }
     }
@@ -651,11 +908,11 @@ public class BattleSystem : MonoBehaviour
         Debug.Log("\n╔═══════════════════════════════════╗");
         if (battleResult.isWin)
         {
-            Debug.Log("║   <color=yellow>🎉 전투 승리! 🎉</color>           ║");
+            Debug.Log("║   <color=yellow>전투 승리!</color>           ║");
         }
         else
         {
-            Debug.Log("║   <color=red>💀 전투 패배...</color>              ║");
+            Debug.Log("║   <color=red>전투 패배...</color>              ║");
         }
         Debug.Log("╚═══════════════════════════════════╝");
         Debug.Log($"데미지: {battleResult.damageDealt}");

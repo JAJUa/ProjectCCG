@@ -1,0 +1,47 @@
+skillID,skillName,description,triggerType,effectType1,statType1,modifierType1,boostValue1,requiresCondition1,conditionType1,comparison1,conditionValue1,requiredBuff1,minAlliesAlive1,maxAlliesAlive1,specialEffect1,specialValue1,grantElement1,targetPosition1,affectAllAllies1
+PASSIVE_001,광전사의 힘,자신의 공격력에 비례한 추가공격,Always,StatBoost,Attack,Multiply,1.0,FALSE,None,Equal,0,None,0,99,None,0,None,-1,FALSE
+PASSIVE_002,수호자의 의지,체력에 비례한 공격력 증가,Always,StatBoost,Attack,Add,0.2,FALSE,None,Equal,0,None,0,99,None,0,None,-1,FALSE
+PASSIVE_003,질풍의 가호,속도 2배 증가,Always,StatBoost,Speed,Multiply,2.0,FALSE,None,Equal,0,None,0,99,None,0,None,-1,FALSE
+PASSIVE_004,마법의 공명,아군 마법 사용시 공격력 증가,OnAllyAttack,StatBoost,Attack,Add,2,FALSE,None,Equal,0,None,0,99,None,0,None,-1,FALSE
+PASSIVE_005,빙결의 오라,아군 행동시 적 빙결,OnAllyAttack,DamageBoost,Attack,Add,0,FALSE,None,Equal,0,None,0,99,None,0,None,-1,FALSE
+PASSIVE_006,화염의 오라,아군 행동시 적 화상,OnAllyAttack,DamageBoost,Attack,Add,0,FALSE,None,Equal,0,None,0,99,None,0,None,-1,FALSE
+PASSIVE_007,번개의 오라,아군 행동시 적 번개,OnAllyAttack,DamageBoost,Attack,Add,0,FALSE,None,Equal,0,None,0,99,None,0,None,-1,FALSE
+PASSIVE_008,연금술사의 지혜,캐릭터 합성 가능,Always,StatBoost,Attack,Add,0,FALSE,None,Equal,0,None,0,99,None,0,None,-1,FALSE
+PASSIVE_009,영혼의 수호자,아군 사망시 영혼 소환,Always,StatBoost,Attack,Add,0,FALSE,None,Equal,0,None,0,99,None,0,None,-1,FALSE
+PASSIVE_010,교섭의 달인,턴 종료시 1-3골드 획득,TurnEnd,StatBoost,Attack,Add,0,FALSE,None,Equal,0,None,0,99,RandomDamage,3,None,-1,FALSE
+PASSIVE_011,시간의 균형,모든 캐릭터 속도 공유,Always,SpeedShare,Speed,Add,0,FALSE,None,Equal,0,None,0,99,None,0,None,-1,TRUE
+PASSIVE_012,행운의 가호,확률성 이벤트시 추가공격,Always,DamageBoost,Attack,Multiply,1.5,FALSE,None,Equal,0,None,0,99,None,0,None,-1,FALSE
+PASSIVE_013,근육 강화,판매시 신령 공격력 +2,OnSell,StatBoost,Attack,Add,2,FALSE,None,Equal,0,None,0,99,None,0,None,-1,FALSE
+PASSIVE_014,피의 맹세,"자신 공격력 -2, 아군 공격력 +4",TurnStart,StatBoost,Attack,Add,4,FALSE,None,Equal,0,None,0,99,None,0,None,-1,TRUE
+PASSIVE_015,광기의 동조,게임 시작시 신령 공격력 동기화,GameStart,StatSync,Attack,Add,0,FALSE,None,Equal,0,None,0,99,None,0,None,-1,FALSE
+PASSIVE_016,분노의 축복,아군 행동시 30% 확률 체력 +4,OnAllyAttack,StatBoost,Health,Add,4,FALSE,None,Equal,0,None,0,99,None,0,None,-1,FALSE
+PASSIVE_017,체력 강화,판매시 신령 체력 +2,OnSell,StatBoost,Health,Add,2,FALSE,None,Equal,0,None,0,99,None,0,None,-1,FALSE
+PASSIVE_018,성벽의 수호,"자신 체력 -2, 아군 체력 +4",TurnStart,StatBoost,Health,Add,4,FALSE,None,Equal,0,None,0,99,None,0,None,-1,TRUE
+PASSIVE_019,헌신의 동조,게임 시작시 신령 체력 동기화,GameStart,StatSync,Health,Add,0,FALSE,None,Equal,0,None,0,99,None,0,None,-1,FALSE
+PASSIVE_020,수호의 축복,아군 행동시 30% 확률 체력 +4,OnAllyAttack,StatBoost,Health,Add,4,FALSE,None,Equal,0,None,0,99,None,0,None,-1,FALSE
+PASSIVE_021,최후의 가호,사망시 모든 아군 체력 +6,Always,StatBoost,Health,Add,6,FALSE,None,Equal,0,None,0,99,None,0,None,-1,FALSE
+PASSIVE_022,속도 강화,판매시 신령 속도 +2,OnSell,StatBoost,Speed,Add,2,FALSE,None,Equal,0,None,0,99,None,0,None,-1,FALSE
+PASSIVE_023,시간의 동조,게임 시작시 신령 속도 동기화,GameStart,SpeedSync,Speed,Add,0,FALSE,None,Equal,0,None,0,99,None,0,None,-1,FALSE
+PASSIVE_024,시간 가속,아군 재행동시 공격력 +4,OnAllyReaction,StatBoost,Attack,Add,4,FALSE,None,Equal,0,None,0,99,None,0,None,-1,FALSE
+PASSIVE_025,질풍의 축복,30% 확률 아군 재행동,Always,ExtraAction,Speed,Add,0,FALSE,None,Equal,0,None,0,99,None,0.3,None,-1,FALSE
+PASSIVE_026,순풍의 기도,"신령 행동시 50% 재행동, 공격력 30% 감소",Always,StatBoost,Attack,Multiply,0.7,FALSE,None,Equal,0,None,0,99,None,0,None,-1,FALSE
+PASSIVE_027,냉결의 축복,뒤 2칸 아군 공격시 적 빙결,GameStart,GrantElement,Attack,Add,0,FALSE,None,Equal,0,None,0,99,None,0,Ice,2,FALSE
+PASSIVE_028,냉기의 가호,아군 공격시 40% 확률 적 빙결,OnAllyAttack,DamageBoost,Attack,Add,0,FALSE,None,Equal,0,None,0,99,None,0,None,-1,FALSE
+PASSIVE_029,서리의 축복,빙결 적 공격시 아군 속도 1.5배,OnAttacked,SpeedBoost,Speed,Multiply,1.5,TRUE,HasBuff,Equal,0,Freeze,0,99,None,0,None,-1,TRUE
+PASSIVE_030,빙결 강화,적 빙결당 아군 공격력 +3,Always,StatBoost,Attack,Add,3,TRUE,HasBuff,Equal,0,Freeze,0,99,None,0,None,-1,TRUE
+PASSIVE_031,불의 축복,뒤 2칸 아군 공격시 적 화상,GameStart,GrantElement,Attack,Add,0,FALSE,None,Equal,0,None,0,99,None,0,Fire,2,FALSE
+PASSIVE_032,열기의 가호,아군 공격시 40% 확률 적 화상,OnAllyAttack,DamageBoost,Attack,Add,0,FALSE,None,Equal,0,None,0,99,None,0,None,-1,FALSE
+PASSIVE_033,불꽃의 축복,화상 적 공격시 아군 속도 1.5배,OnAttacked,SpeedBoost,Speed,Multiply,1.5,TRUE,HasBuff,Equal,0,Burn,0,99,None,0,None,-1,TRUE
+PASSIVE_034,화염 강화,적 화상당 아군 공격력 +3,Always,StatBoost,Attack,Add,3,TRUE,HasBuff,Equal,0,Burn,0,99,None,0,None,-1,TRUE
+PASSIVE_035,뇌광의 축복,뒤 2칸 아군 공격시 적 번개,GameStart,GrantElement,Attack,Add,0,FALSE,None,Equal,0,None,0,99,None,0,Lightning,2,FALSE
+PASSIVE_036,전류의 가호,아군 공격시 40% 확률 적 번개,OnAllyAttack,DamageBoost,Attack,Add,0,FALSE,None,Equal,0,None,0,99,None,0,None,-1,FALSE
+PASSIVE_037,낙뢰의 축복,번개 적 공격시 아군 속도 1.5배,OnAttacked,SpeedBoost,Speed,Multiply,1.5,TRUE,HasBuff,Equal,0,Lightning,0,99,None,0,None,-1,TRUE
+PASSIVE_038,영혼 강화,영혼 등장시 모든 영혼 공격력 1.1배,OnSoulSummon,StatBoost,Attack,Multiply,1.1,TRUE,HasBuff,Equal,0,Soul,0,99,None,0,None,-1,FALSE
+PASSIVE_039,혼령 흡수,영혼 사망시 스탯 합산,OnSoulDeath,StatBoost,Attack,Add,0,FALSE,None,Equal,0,None,0,99,InheritStats,0,None,-1,FALSE
+PASSIVE_040,영혼 분배,사망시 스탯을 3명의 영혼에 분배,Always,StatBoost,Attack,Add,0,FALSE,None,Equal,0,None,0,99,None,0,None,-1,FALSE
+PASSIVE_041,귀족의 유산,판매시 3골드 획득,OnSell,GoldOnSell,Attack,Add,0,FALSE,None,Equal,0,None,0,99,None,3,None,-1,FALSE
+PASSIVE_042,용병의 가치,"판매시 2골드 획득, 라운드당 +2골드",OnSell,GoldOnSell,Attack,Add,0,FALSE,None,Equal,0,None,0,99,None,2,None,-1,FALSE
+PASSIVE_043,시계태엽,행동시 40% 확률 신령 즉시 행동,TurnStart,ExtraAction,Speed,Add,0,FALSE,None,Equal,0,None,0,99,ImmediateAction,0.4,None,-1,FALSE
+PASSIVE_044,운명의 실,행동시 신령 속도 +3,TurnStart,StatBoost,Speed,Add,3,FALSE,None,Equal,0,None,0,99,None,0,None,-1,FALSE
+PASSIVE_045,시간 왜곡,신령 속도 2배/0.5배 반복,Always,SpeedBoost,Speed,Multiply,2.0,FALSE,None,Equal,0,None,0,99,SpeedToggle,0,None,-1,FALSE
+PASSIVE_046,시간 공명,자신 속도 -2 아군 속도 2배,OnAllyAttack,StatBoost,Speed,Multiply,2.0,FALSE,None,Equal,0,None,0,99,None,0,None,-1,TRUE
