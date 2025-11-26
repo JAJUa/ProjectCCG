@@ -1,10 +1,8 @@
+#if UNITY_EDITOR
 using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
-
-#if UNITY_EDITOR
 using UnityEditor;
-#endif
 
 /// <summary>
 /// 게임 테스트 및 디버깅용 유틸리티
@@ -856,7 +854,6 @@ public class GameDebugger : MonoBehaviour
     }
 }
 
-#if UNITY_EDITOR
 // ============================================
 // 커스텀 에디터 Inspector
 // ============================================

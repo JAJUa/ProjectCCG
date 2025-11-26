@@ -27,6 +27,9 @@ public class BattleSystem : MonoBehaviour
     // 재행동 시스템
     private Queue<(CharacterInstance, bool)> actionQueue = new Queue<(CharacterInstance, bool)>();
     private bool hasImmediateAction = false;
+    
+    // 난수 시드 생성 인스턴스
+    private System.Random _battleRng;
 
     void Start()
     {
@@ -37,13 +40,17 @@ public class BattleSystem : MonoBehaviour
     // 전투 시작
     // ============================================
 
-    public void StartBattle(List<CharacterInstance> playerFormation, List<CharacterInstance> enemyFormation)
+    public void StartBattle(List<CharacterInstance> playerFormation, List<CharacterInstance> enemyFormation, int seed)
     {
         if (isBattleActive)
         {
             Debug.LogWarning("이미 전투가 진행 중입니다");
             return;
         }
+        
+        // 시드 초기화
+        _battleRng = new System.Random(seed);
+        Debug.Log($"<color=green>전투 시스템 난수 초기화 완료 (Seed: {seed})</color>");
 
         // 팀 복사 (원본 데이터 보호)
         playerTeam = new List<CharacterInstance>();
@@ -95,6 +102,48 @@ public class BattleSystem : MonoBehaviour
         TriggerGameStartSkills();
 
         StartCoroutine(BattleLoop());
+    }
+    
+    // ============================================
+    // 난수 헬퍼 함수들
+    // ============================================
+
+    private int Testingint;
+    // int 범위 랜덤 (min 이상, max 미만)
+    public int GetRandomInt(int min, int max)
+    {
+        Testingint++;
+        int val = _battleRng.Next(min, max);
+        Debug.Log($"[배틀 RNG]: {Testingint}회 - {val}, 확률 범위: [{min}, {max})");
+        return val;
+        
+        //return _battleRng.Next(min, max);
+    }
+    
+    // float 확률 체크용 (0.0 ~ 1.0)
+    public float GetRandomFloat()
+    {
+        // 디버깅용 (필요 시 유지)
+        Testingint++;
+        float val = (float)_battleRng.NextDouble();
+        Debug.Log($"[배틀 RNG]: {Testingint}회 - {val}");
+        return val;
+        
+        //return (float)_battleRng.NextDouble();
+    }
+
+    // 리스트 셔플 (Fisher-Yates) - System.Random 사용 버전
+    private void ShuffleList<T>(List<T> list)
+    {
+        int n = list.Count;
+        while (n > 1)
+        {
+            n--;
+            int k = GetRandomInt(0, n + 1);
+            T value = list[k];
+            list[k] = list[n];
+            list[n] = value;
+        }
     }
 
     // ============================================
@@ -210,18 +259,7 @@ public class BattleSystem : MonoBehaviour
 
     public void ShuffleActionOrder(List<(CharacterInstance, bool)> actionOrder)
     {
-        // Fisher-Yates 셔플
-        System.Random rng = new System.Random();
-        int n = actionOrder.Count;
-        while (n > 1)
-        {
-            n--;
-            int k = rng.Next(n + 1);
-            var temp = actionOrder[k];
-            actionOrder[k] = actionOrder[n];
-            actionOrder[n] = temp;
-        }
-        
+        ShuffleList(actionOrder);
         Debug.Log("<color=magenta>🌀 시간 균열 발동! 행동 순서 무작위 재배열!</color>");
     }
 
@@ -236,7 +274,7 @@ public class BattleSystem : MonoBehaviour
         {
             if (character.isAlive && character.name.Contains("시간 균열"))
             {
-                if (Random.value <= 0.3f) // 30% 확률
+                if (GetRandomFloat() <= 0.3f) // 30% 확률
                 {
                     return true;
                 }
@@ -919,6 +957,12 @@ public class BattleSystem : MonoBehaviour
         Debug.Log($"획득 골드: {battleResult.goldEarned}");
 
         BackendGameManager.Instance.OnBattleComplete(battleResult);
+    }
+    
+    // 결과 반환용 Getter
+    public BattleResult GetLastResult()
+    {
+        return battleResult;
     }
 
     // ============================================

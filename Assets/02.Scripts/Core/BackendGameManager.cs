@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using BackEnd;
 using LitJson;
+using System.Collections;
 
 public class BackendGameManager : MonoBehaviour
 {
@@ -16,6 +17,18 @@ public class BackendGameManager : MonoBehaviour
     public MatchData currentMatch;
     public bool isMatching = false;
     
+    // 상태 관리를 위한 변수
+    private bool myReady = false;
+    private float shopTimer = 30f;
+    private Coroutine shopTimerCoroutine;
+    
+    // 공유된 시드를 저장할 변수
+    private int _syncedSeed; // 서버용 랜덤 시드
+    private System.Random _logicRandom; // 상점 및 운영용 로직 랜덤
+    
+    // 덱 정보가 게임 시작보다 먼저 왔을 경우 임시 저장할 변수
+    private NetworkDeckData _pendingEnemyDeck = null;
+    
     // 게임 설정
     public GameConfig config = new GameConfig();
     
@@ -23,6 +36,7 @@ public class BackendGameManager : MonoBehaviour
     public Action<bool> OnMatchFound;
     public Action<BattleResult> OnBattleEnd;
     public Action OnShopPhaseStart;
+    public Action OnBattleStart;
     
     void Awake()
     {
@@ -40,6 +54,9 @@ public class BackendGameManager : MonoBehaviour
     void Start()
     {
         InitializeBackend();
+        
+        // 나중에 따로 함수 만들기
+        BackendMatchManager.Instance.Init();
     }
 
     // ============================================
@@ -50,6 +67,12 @@ public class BackendGameManager : MonoBehaviour
     {
         var bro = Backend.Initialize();
         
+        #if UNITY_EDITOR
+        Test("User1", "1234", "이름11");
+        #else
+        Test("User2", "4321", "이름22");
+        #endif
+        
         if(bro.IsSuccess())
         {
             Debug.Log("뒤끝 초기화 성공");
@@ -58,12 +81,56 @@ public class BackendGameManager : MonoBehaviour
             if(Backend.IsLogin)
             {
                 myPlayerId = Backend.UserInDate;
-                LoadPlayerDeck();
+                LoadPlayerDeck(); // 덱 정보 로드
+                
+                // 로그인 성공 직후 매칭 리스트를 미리 받아옵니다.
+                BackendMatchManager.Instance.GetMatchList((success, msg) => {
+                    if(success) Debug.Log("매칭 리스트 로드 완료");
+                    else Debug.LogError($"매칭 리스트 로드 실패: {msg}");
+                });
             }
         }
         else
         {
             Debug.LogError("뒤끝 초기화 실패: " + bro);
+        }
+    }
+
+    void Test(string id, string password, string nickname)
+    {
+        {
+            var bro2 = Backend.BMember.CustomSignUp(id, password);
+
+            if (bro2.IsSuccess())
+            {
+                Debug.Log("회원가입에 성공했습니다. : " + bro2);
+            }
+            else
+            {
+                Debug.LogError("회원가입에 실패했습니다. : " + bro2);
+            }
+            
+            var bro3 = Backend.BMember.CustomLogin(id, password);
+
+            if (bro3.IsSuccess())
+            {
+                Debug.Log("로그인이 성공했습니다. : " + bro3);
+            }
+            else
+            {
+                Debug.LogError("로그인이 실패했습니다. : " + bro3);
+            }
+            
+            var bro4 = Backend.BMember.UpdateNickname(nickname);
+
+            if (bro4.IsSuccess())
+            {
+                Debug.Log("닉네임 변경에 성공했습니다 : " + bro4);
+            }
+            else
+            {
+                Debug.LogError("닉네임 변경에 실패했습니다 : " + bro4);
+            }
         }
     }
 
@@ -174,15 +241,13 @@ public class BackendGameManager : MonoBehaviour
         isMatching = true;
         Debug.Log("매칭 시작...");
         
-        // 뒤끝 매치 서버를 사용한 매칭
-        // 실제 구현시에는 Backend.Match 기능 사용
-        // 여기서는 간단한 구현 예시
+        BackendMatchManager.Instance.RequestMatch();
         
         // 임시: 랜덤 매칭 시뮬레이션
-        StartCoroutine(SimulateMatching());
+        //StartCoroutine(SimulateMatching());
     }
     
-    private System.Collections.IEnumerator SimulateMatching()
+    private IEnumerator SimulateMatching()
     {
         yield return new UnityEngine.WaitForSeconds(2f);
         
@@ -224,7 +289,7 @@ public class BackendGameManager : MonoBehaviour
         CharacterDataSO[] allCharacters = Resources.LoadAll<CharacterDataSO>("Characters");
         for(int i = 0; i < 3 && i < allCharacters.Length; i++)
         {
-            var randomChar = allCharacters[UnityEngine.Random.Range(0, allCharacters.Length)].CreateInstance();
+            var randomChar = allCharacters[GetLogicRandom(0, allCharacters.Length)].CreateInstance();
             aiDeck.currentFormation.Add(randomChar);
         }
 
@@ -235,6 +300,40 @@ public class BackendGameManager : MonoBehaviour
     {
         isMatching = false;
         Debug.Log("매칭 취소");
+    }
+    
+    // 매칭 성사 후 게임 시작
+    // TODO: START 너무 많음. 나중에 통합
+    public void StartGame(string p1Name, string p2Name, int seed)
+    {
+        //_syncedSeed = seed; // 시드 저장 // TODO: _syncedSeed 없어도 될듯 걍
+        // (물론 _syncedSeed + round도 괜찮지만, 아래 방식이 패턴 예측이 더 어렵습니다)
+        _logicRandom = new System.Random(seed);
+        
+        // 데이터 초기화
+        currentMatch = new MatchData
+        {
+            player1Id = p1Name,
+            player2Id = p2Name,
+            currentRound = 1,
+            
+            // 내 덱 정보를 currentMatch에 연결. (불확실)
+            player1Deck = currentPlayerDeck, 
+            // 상대 덱(player2Deck)은 StartBattlePhase에서 채워짐
+            player2Deck = new PlayerDeckData()
+        };
+        
+        Debug.Log("<color=green>게임 데이터 초기화 완료</color>");
+
+        // [추가] 혹시 미리 도착한 적 덱 정보가 있다면 지금 처리
+        if (_pendingEnemyDeck != null)
+        {
+            Debug.Log("대기 중이던 적 덱 정보를 처리합니다.");
+            OnOpponentDeckReceived(_pendingEnemyDeck);
+            _pendingEnemyDeck = null;
+        }
+
+        StartShopPhase();
     }
 
     // ============================================
@@ -247,93 +346,314 @@ public class BackendGameManager : MonoBehaviour
         
         currentMatch.currentPhase = "Shop";
         Debug.Log($"라운드 {currentMatch.currentRound} - 상점 단계 시작");
+        myReady = false;
+        BackendMatchManager.Instance.isOpponentReady = false;
         
         OnShopPhaseStart?.Invoke();
+
+        if (shopTimerCoroutine != null) StopCoroutine(shopTimerCoroutine);
+        shopTimerCoroutine = StartCoroutine(ShopTimer());
     }
     
-    public void StartBattlePhase()
+    // TODO: UI추가 근데 굳이 코루틴 써야하나.
+    private IEnumerator ShopTimer()
     {
-        if(currentMatch == null) return;
-        
-        currentMatch.currentPhase = "Battle";
-        Debug.Log($"라운드 {currentMatch.currentRound} - 전투 단계 시작");
-        
-        // BattleSystem으로 전투 시작
-        BattleSystem battleSystem = GetComponent<BattleSystem>();
-        if(battleSystem != null)
+        float timeLeft = 30f;
+        while (timeLeft > 0)
         {
-            battleSystem.StartBattle(
-                currentMatch.player1Deck.currentFormation,
-                currentMatch.player2Deck.currentFormation
-            );
+            timeLeft -= Time.deltaTime;
+            // UI에 시간 업데이트 필요
+            
+            // 둘 다 준비되면 조기 종료 (CheckAllPlayersReady에서 처리)
+            yield return null;
+        }
+        
+        // 시간 초과 시 강제 전투 진입
+        ProceedToBattlePrep();
+    }
+    
+    public void ToggleReadyState()
+    {
+        myReady = !myReady;
+        
+        // 준비 상태 전송
+        if (myReady)
+        {
+            BackendMatchManager.Instance.SendData(PacketType.Ready, "Ready");
+        }
+        // 취소는 패킷 설계상 복잡해지므로, 일단 준비 누르면 취소 불가 혹은 별도 패킷 필요
+        // 기획서에는 "재클릭시 취소"가 있으므로, Ready 패킷에 bool값을 담아 보내는 게 좋음.
+        // 여기서는 단순화를 위해 Ready만 구현.
+        
+        CheckAllPlayersReady();
+    }
+    
+    public void CheckAllPlayersReady()
+    {
+        // 나도 준비되고 상대도 준비되었는가?
+        if (myReady && BackendMatchManager.Instance.isOpponentReady)
+        {
+            if (shopTimerCoroutine != null) StopCoroutine(shopTimerCoroutine);
+            ProceedToBattlePrep();
         }
     }
     
-    public void OnBattleComplete(BattleResult result)
+    // ============================================
+    // 전투 준비 (덱 교환)
+    // ============================================
+    private void ProceedToBattlePrep()
+    {
+        currentMatch.currentPhase = "Sync";
+        Debug.Log("전투 준비: 덱 데이터 전송 중...");
+
+        // 내 덱 직렬화
+        NetworkDeckData myNetDeck = new NetworkDeckData();
+        foreach(var unit in currentPlayerDeck.currentFormation)
+        {
+            myNetDeck.units.Add(new NetworkUnitData { 
+                characterID = unit.dataSource.name, // SO 파일 이름 사용
+                positionIndex = 0 // 실제 그리드 인덱스 필요
+            });
+        }
+        myNetDeck.currentHealth = currentPlayerDeck.health;
+
+        // 전송
+        BackendMatchManager.Instance.SendData(PacketType.DeckInfo, JsonUtility.ToJson(myNetDeck));
+    }
+    
+    // 상대 덱 수신 시 (콜백)
+    public void OnOpponentDeckReceived(NetworkDeckData enemyNetDeck)
+    {
+        // [추가] 아직 게임 초기화(StartGame)가 안 끝났는데 덱 정보가 왔다면?
+        if (currentMatch == null || _logicRandom == null)
+        {
+            Debug.LogWarning("게임 초기화 전 덱 정보 수신! 대기열에 저장합니다.");
+            _pendingEnemyDeck = enemyNetDeck;
+            return;
+        }
+        
+        Debug.Log("상대 덱 수신 완료. 전투 시작.");
+        
+        // 네트워크 데이터를 실제 객체로 변환
+        List<CharacterInstance> enemyFormation = new List<CharacterInstance>();
+        foreach(var netUnit in enemyNetDeck.units)
+        {
+            // Resources에서 SO 로드하여 인스턴스 생성
+            CharacterDataSO data = Resources.Load<CharacterDataSO>($"Characters/{netUnit.characterID}");
+            if(data != null)
+            {
+                enemyFormation.Add(data.CreateInstance());
+            }
+        }
+
+        // 전투 시작
+        StartBattlePhase(enemyFormation);
+    }
+    
+    private void StartBattlePhase(List<CharacterInstance> enemyFormation)
+    {
+        // [추가] 안전장치: 혹시라도 currentMatch가 없으면 중단
+        if(currentMatch == null) 
+        {
+            Debug.LogError("StartBattlePhase 실패: currentMatch가 null입니다.");
+            return;
+        }
+    
+        currentMatch.currentPhase = "Battle";
+        
+        // [추가] 문제 해결: 적군 데이터를 currentMatch에 넣어줘야 UI에서 표시됨
+        if (currentMatch.player2Deck == null) currentMatch.player2Deck = new PlayerDeckData();
+        currentMatch.player2Deck.currentFormation = enemyFormation;
+    
+        // 적군 덱 정보를 currentMatch에 반영해야 UI가 그릴 수 있음
+        //currentMatch.player2Deck.currentFormation = enemyFormation;
+
+        Debug.Log($"라운드 {currentMatch.currentRound} - 전투 단계 시작");
+    
+        // 공유된 기본 시드 + 현재 라운드 번호를 더해서 파생 시드 생성
+        int roundSeed = _logicRandom.Next(); 
+
+        // 1. 전투 시스템 시작
+        GetComponent<BattleSystem>().StartBattle(currentPlayerDeck.currentFormation, enemyFormation, roundSeed);
+    
+        // 2. UI 갱신 알림
+        OnBattleStart?.Invoke();
+    }
+    
+    // BattleSystem에서 전투 종료 시 호출 (기존 코드 OnBattleComplete 수정)
+    public void OnBattleComplete(BattleResult localResult)
     {
         if(currentMatch == null) return;
         
-        Debug.Log($"전투 결과: {(result.isWin ? "승리" : "패배")}");
+        Debug.Log("로컬 전투 종료. 결과 서버 전송 대기.");
         
-        // 골드 지급
-        int earnedGold = result.isWin ? config.winGold : config.loseGold;
-        currentPlayerDeck.gold += earnedGold;
-        
-        // 패배시 체력 감소
-        if(!result.isWin)
+        // 내 결과 전송
+        MatchResultData myResultData = new MatchResultData
         {
-            currentPlayerDeck.health -= config.damagePerLoss;
-            currentMatch.player2Deck.health -= config.damagePerLoss;
+            isWin = localResult.isWin,
+            damageDealt = localResult.damageDealt
+        };
+        
+        BackendMatchManager.Instance.SendData(PacketType.BattleResult, JsonUtility.ToJson(myResultData));
+        
+        StartCoroutine(WaitOpponentResultRoutine(localResult));
+    }
+    
+    private IEnumerator WaitOpponentResultRoutine(BattleResult myResult)
+    {
+        float timer = 0f;
+        // 상대 결과가 올 때까지 대기 (검증 로직이 완료되면 currentMatch.currentPhase가 바뀜을 이용하거나 별도 플래그 사용)
+        while(timer < 10f) 
+        {
+            timer += Time.deltaTime;
+            // 이미 다음 라운드로 넘어갔다면 종료
+            if(currentMatch == null || currentMatch.currentPhase == "Shop") yield break; 
+            yield return null;
+        }
+
+        Debug.LogWarning("상대방 결과 응답 시간 초과! 오류!");
+        // 타임아웃 시 내 결과가 맞다고 가정하고 진행 (혹은 무승부 처리)
+        ProcessRoundResult(myResult.isWin, myResult.damageDealt);
+    }
+    
+    // 상대 결과 수신 시 검증 (Q2 상호 검증)
+    public void OnOpponentResultReceived(MatchResultData enemyResult)
+    {
+        // TODO:내 로컬 결과가 아직 안 나왔으면 대기해야 함 (여기서는 생략, 실제론 상태 체크 필요)
+        // 편의상 BattleSystem의 결과가 battleResult 변수에 있다고 가정
+        var myResult = GetComponent<BattleSystem>().GetLastResult(); // BattleSystem에 Getter 추가 필요
+
+        if (myResult == null) return; // 아직 내 전투 안끝남
+
+        ValidateMatchResult(myResult, enemyResult);
+    }
+
+    private void ValidateMatchResult(BattleResult myLocal, MatchResultData enemyRemote)
+    {
+        bool isValid = false;
+
+        // 승패가 엇갈려야 정상
+        if (myLocal.isWin && !enemyRemote.isWin) isValid = true;
+        else if (!myLocal.isWin && enemyRemote.isWin) isValid = true;
+
+        if (isValid)
+        {
+            Debug.Log("결과 검증 성공!");
+            // 결과 반영 및 다음 라운드
+            ProcessRoundResult(myLocal.isWin, myLocal.damageDealt);
         }
         else
         {
-            currentMatch.player2Deck.health -= result.damageDealt;
+            Debug.LogError("결과 불일치! (해킹 의심 혹은 동기화 오류)");
+            // 무효 처리 or 강제 종료
+            // Backend.Match.LeaveMatchRoom();
         }
-        
-        // 게임 종료 체크
-        if(currentPlayerDeck.health <= 0)
+    }
+    
+    // 테스트용 AI
+    public NetworkDeckData CreateAIDeckNetworkData()
+    {
+        // 간단한 AI 덱 생성 로직
+        NetworkDeckData aiData = new NetworkDeckData();
+        aiData.units.Add(new NetworkUnitData { characterID = "Character_Swordsman" });
+        return aiData;
+    }
+    
+    public void ProcessRoundResult(bool isWin, int damageDealt)
+    {
+        Debug.Log($"라운드 정산: {(isWin ? "승리" : "패배")}");
+
+        // 1. 골드 지급 및 체력 정산
+        int earnedGold = isWin ? config.winGold : config.loseGold;
+        currentPlayerDeck.gold += earnedGold;
+
+        if (isWin)
         {
-            EndGame(false);
-            return;
+            // 내가 이겼으면 상대 체력 감소
+            currentMatch.player2Deck.health -= damageDealt;
+            Debug.Log($"적에게 {damageDealt} 데미지! (적 남은 체력: {currentMatch.player2Deck.health})");
         }
-        else if(currentMatch.player2Deck.health <= 0)
+        else
         {
-            EndGame(true);
-            return;
+            // 내가 졌으면 내 체력 감소
+            // (상대가 준 데미지는 패킷에 포함하지 않았으므로 설정된 패배 데미지 사용하거나, 
+            //  정확히 하려면 상대에게서 받은 damageDealt를 사용해야 함. 
+            //  여기서는 기획서의 '패배 시 플레이어 체력 감소' 규칙인 damagePerLoss 사용)
+            currentPlayerDeck.health -= config.damagePerLoss;
+            Debug.Log($"패배하여 {config.damagePerLoss} 데미지 입음! (내 남은 체력: {currentPlayerDeck.health})");
         }
-        
-        // 다음 라운드로
-        currentMatch.currentRound++;
-        currentPlayerDeck.round++;
-        
+
+        // 변경된 내 덱 정보(골드, 체력) 저장 (랭킹이나 로컬 저장용)
         SavePlayerDeck();
-        OnBattleEnd?.Invoke(result);
+
+        // 2. 게임 종료 체크
+        if (currentPlayerDeck.health <= 0)
+        {
+            EndGame(false); // 패배 처리
+        }
+        else if (currentMatch.player2Deck.health <= 0)
+        {
+            EndGame(true); // 승리 처리
+        }
+        else
+        {
+            // 3. 다음 라운드 진행
+            currentMatch.currentRound++;
+            currentPlayerDeck.round++;
         
-        // 다시 상점 단계로
-        StartShopPhase();
+            Debug.Log($"=== 라운드 {currentMatch.currentRound} 시작 ===");
+        
+            // 다시 상점 페이즈로 돌아감
+            StartShopPhase(); 
+        }
     }
     
     private void EndGame(bool isWin)
     {
         Debug.Log($"게임 종료: {(isWin ? "승리!" : "패배...")}");
         
-        // 승리/패배에 따른 보상 처리
-        if(isWin)
+        // UI 결과창 띄우기 호출
+        // UIManager.Instance.ShowGameResult(isWin); 
+
+        // 매칭 룸 퇴장 및 초기화
+        if(BackendMatchManager.Instance.isConnectInGameServer)
         {
-            currentPlayerDeck.gold += 20; // 승리 보너스
+            Backend.Match.LeaveMatchRoom();
+            
+            // 매니저 상태 업데이트 (선택 사항, 매니저가 이벤트로 처리하면 생략 가능)
+            //TODO: 필요한지 테스트
+            //BackendMatchManager.Instance.isConnectInGameServer = false;
+            //BackendMatchManager.Instance.isJoinGameRoom = false;
         }
-        
-        // 덱 초기화
-        currentPlayerDeck.health = config.startHealth;
-        currentPlayerDeck.round = 1;
-        currentPlayerDeck.currentFormation.Clear();
-        
-        SavePlayerDeck();
-        
+    
         currentMatch = null;
+        isMatching = false;
         
-        // 게임 결과 UI 표시 등...
+        // TODO:승리/패배에 따른 보상 처리...
     }
+    
+    // 로컬용 확률 (상점 리롤용)
+    public int GetLogicRandom(int min, int max)
+    {
+        if (_logicRandom == null) return UnityEngine.Random.Range(min, max);
+        return _logicRandom.Next(min, max);
+    }
+    
+    // 시드용 랜덤 플로트 (배틀 전용) Getter
+    public float GetRandomFloat()
+    {
+        var battleSystem = GetComponent<BattleSystem>(); //TODO: 비용 비쌈 GetComponent
+        return battleSystem.GetRandomFloat();
+    }
+    
+    // 시드용 랜덤 인트 (배틀 전용) Getter
+    public int GetRandomInt(int min, int max)
+    {
+        var battleSystem = GetComponent<BattleSystem>(); //TODO: 비용 비쌈 GetComponent
+        return battleSystem.GetRandomInt(min, max);
+    }
+    
+    // 시드용 랜덤 인트... 시드용 랜덤 셔플...
 
     // ============================================
     // 랭킹 시스템

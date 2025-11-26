@@ -123,7 +123,7 @@ public class ShopSystem : MonoBehaviour
         if (followerPool.Count == 0) return null;
 
         // 라운드에 따라 더 강한 카드가 나올 확률 증가 (간단한 구현)
-        int randomIndex = Random.Range(0, followerPool.Count);
+        int randomIndex = gameManager.GetLogicRandom(0, followerPool.Count);
         CharacterDataSO selectedData = followerPool[randomIndex];
 
         return selectedData.CreateInstance();
@@ -133,7 +133,7 @@ public class ShopSystem : MonoBehaviour
     {
         if (spiritPool.Count == 0) return null;
 
-        int randomIndex = Random.Range(0, spiritPool.Count);
+        int randomIndex = gameManager.GetLogicRandom(0, spiritPool.Count);
         CharacterDataSO selectedData = spiritPool[randomIndex];
 
         return selectedData.CreateInstance();

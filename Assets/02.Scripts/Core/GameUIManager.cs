@@ -67,6 +67,7 @@ public class GameUIManager : MonoBehaviour
         {
             gameManager.OnMatchFound += OnMatchFound;
             gameManager.OnShopPhaseStart += OnShopPhaseStart;
+            gameManager.OnBattleStart += ShowBattle;
             gameManager.OnBattleEnd += OnBattleEnd;
         }
 
@@ -225,7 +226,7 @@ public class GameUIManager : MonoBehaviour
         // 신령 카드 (2라운드 이후)
         if (shop.availableSpirit != null)
         {
-            // 신령 카드 UI 생성 (별도 위치에)
+            // TODO:신령 카드 UI 생성 (별도 위치에)
             // ...
         }
     }
@@ -318,8 +319,8 @@ public class GameUIManager : MonoBehaviour
             return;
         }
 
-        gameManager.StartBattlePhase();
-        ShowBattle();
+        BackendGameManager.Instance.ToggleReadyState();
+        //ShowBattle();
     }
 
     // ============================================
@@ -328,6 +329,23 @@ public class GameUIManager : MonoBehaviour
 
     private void UpdateBattleUI()
     {
+        // [추가] 데이터 유효성 검사 (Null 체크)
+        if (gameManager == null || gameManager.currentMatch == null) return;
+        
+        if (gameManager.currentMatch.player1Deck == null || 
+            gameManager.currentMatch.player1Deck.currentFormation == null)
+        {
+            Debug.LogWarning("Player 1 덱 정보가 없어 UI를 갱신할 수 없습니다.");
+            return;
+        }
+
+        if (gameManager.currentMatch.player2Deck == null || 
+            gameManager.currentMatch.player2Deck.currentFormation == null)
+        {
+            Debug.LogWarning("Player 2 덱 정보가 없어 UI를 갱신할 수 없습니다.");
+            return;
+        }
+        
         // 기존 유닛 제거
         foreach (var unit in currentBattleUnits)
         {
