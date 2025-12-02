@@ -31,6 +31,18 @@ public class BattleSystem : MonoBehaviour
     // 난수 시드 생성 인스턴스
     private System.Random _battleRng;
 
+    // ============================================
+    // CTB 행동 게이지 시스템
+    // ============================================
+    // 각 캐릭터의 행동 게이지 (key: CharacterInstance, value: 현재 게이지)
+    private Dictionary<CharacterInstance, float> actionGauges = new Dictionary<CharacterInstance, float>();
+    
+    // 캐릭터가 아군인지 적군인지 저장
+    private Dictionary<CharacterInstance, bool> characterIsPlayer = new Dictionary<CharacterInstance, bool>();
+    
+    // 행동 게이지 최대값 (100 도달 시 행동)
+    private const float MAX_ACTION_GAUGE = 100f;
+
     void Start()
     {
         uiManager = GetComponent<GameUIManager>();
@@ -100,8 +112,111 @@ public class BattleSystem : MonoBehaviour
 
         // 🎯 게임 시작 스킬 트리거
         TriggerGameStartSkills();
+        
+        // 🎯 CTB 시스템 초기화
+        InitializeActionGauges();
 
         StartCoroutine(BattleLoop());
+    }
+    
+    // ============================================
+    // CTB 행동 게이지 초기화
+    // ============================================
+    
+    private void InitializeActionGauges()
+    {
+        actionGauges.Clear();
+        characterIsPlayer.Clear();
+        
+        // 아군 게이지 초기화
+        foreach (var character in playerTeam)
+        {
+            if (character.currentHealth > 0)
+            {
+                actionGauges[character] = 0f;
+                characterIsPlayer[character] = true;
+            }
+        }
+        
+        // 적군 게이지 초기화
+        foreach (var character in enemyTeam)
+        {
+            if (character.currentHealth > 0)
+            {
+                actionGauges[character] = 0f;
+                characterIsPlayer[character] = false;
+            }
+        }
+        
+        Debug.Log($"<color=cyan>CTB 시스템 초기화: 총 {actionGauges.Count}명 참전</color>");
+    }
+    
+    // ============================================
+    // 행동 게이지 증가 (속도에 비례)
+    // ============================================
+    
+    private void IncreaseAllGauges()
+    {
+        // ⭐ ToList()로 복사해서 순회하면 원본 Dictionary 수정 가능
+        var gaugesCopy = actionGauges.ToList();
+        
+        foreach (var kvp in gaugesCopy)
+        {
+            var character = kvp.Key;
+            
+            // 사망한 캐릭터는 제거
+            if (character.currentHealth <= 0 || !character.isAlive)
+            {
+                actionGauges.Remove(character);
+                characterIsPlayer.Remove(character);
+                continue;
+            }
+            
+            // 기절 상태면 게이지 증가 안 함
+            if (HasBuff(character, BuffType.Stun))
+            {
+                continue;
+            }
+            
+            // 속도에 비례하여 게이지 증가
+            actionGauges[character] += character.currentSpeed;
+        }
+    }
+    
+    // ============================================
+    // 행동 가능한 캐릭터 찾기 (게이지 100 이상)
+    // ============================================
+    
+    private List<(CharacterInstance character, bool isPlayer)> GetReadyCharacters()
+    {
+        List<(CharacterInstance, bool)> ready = new List<(CharacterInstance, bool)>();
+        
+        // 게이지가 MAX 이상인 캐릭터 찾기
+        foreach (var kvp in actionGauges)
+        {
+            if (kvp.Value >= MAX_ACTION_GAUGE)
+            {
+                ready.Add((kvp.Key, characterIsPlayer[kvp.Key]));
+            }
+        }
+        
+        return ready;
+    }
+    
+    // ============================================
+    // 행동 후 게이지 감소
+    // ============================================
+    
+    private void ConsumeActionGauge(CharacterInstance character)
+    {
+        if (actionGauges.ContainsKey(character))
+        {
+            actionGauges[character] -= MAX_ACTION_GAUGE;
+            
+            // 음수 방지
+            if (actionGauges[character] < 0)
+                actionGauges[character] = 0;
+        }
     }
     
     // ============================================
@@ -116,20 +231,15 @@ public class BattleSystem : MonoBehaviour
         int val = _battleRng.Next(min, max);
         Debug.Log($"[배틀 RNG]: {Testingint}회 - {val}, 확률 범위: [{min}, {max})");
         return val;
-        
-        //return _battleRng.Next(min, max);
     }
     
     // float 확률 체크용 (0.0 ~ 1.0)
     public float GetRandomFloat()
     {
-        // 디버깅용 (필요 시 유지)
         Testingint++;
         float val = (float)_battleRng.NextDouble();
         Debug.Log($"[배틀 RNG]: {Testingint}회 - {val}");
         return val;
-        
-        //return (float)_battleRng.NextDouble();
     }
 
     // 리스트 셔플 (Fisher-Yates) - System.Random 사용 버전
@@ -250,7 +360,12 @@ public class BattleSystem : MonoBehaviour
     {
         Debug.Log($"<color=yellow>⚡ {character.name} 즉시 재행동!</color>");
         hasImmediateAction = true;
-        actionQueue.Enqueue((character, isPlayer));
+        
+        // 게이지를 MAX로 설정하여 즉시 행동 가능하게
+        if (actionGauges.ContainsKey(character))
+        {
+            actionGauges[character] = MAX_ACTION_GAUGE;
+        }
     }
 
     // ============================================
@@ -284,51 +399,63 @@ public class BattleSystem : MonoBehaviour
     }
 
     // ============================================
-    // 전투 루프
+    // 전투 루프 (CTB 방식)
     // ============================================
 
     private IEnumerator BattleLoop()
     {
-        int turnCount = 0;
-        const int maxTurns = 100;
+        int tickCount = 0;
+        const int maxTicks = 10000; // 무한 루프 방지
 
         yield return new WaitForSeconds(actionDelay);
 
-        while (isBattleActive && turnCount < maxTurns)
+        while (isBattleActive && tickCount < maxTicks)
         {
-            turnCount++;
-
-            Debug.Log($"\n╔═══════════════════════════════════╗");
-            Debug.Log($"║       <color=yellow>턴 {turnCount} 시작</color>              ║");
-            Debug.Log($"╚═══════════════════════════════════╝");
-
-            // 턴 시작 처리
-            ProcessTurnStart();
+            tickCount++;
 
             // 🎯 속도 공유 업데이트
             UpdateSpeedShare();
 
-            // 행동 순서 결정 (속도 기반)
-            List<(CharacterInstance character, bool isPlayer)> actionOrder = DetermineActionOrder();
+            // 모든 캐릭터의 행동 게이지 증가
+            IncreaseAllGauges();
+
+            // 행동 가능한 캐릭터 찾기
+            List<(CharacterInstance character, bool isPlayer)> readyCharacters = GetReadyCharacters();
+
+            // 행동할 캐릭터가 없으면 다음 틱으로
+            if (readyCharacters.Count == 0)
+            {
+                continue;
+            }
+
+            // 🎯 동시 발동 처리
+            Debug.Log($"\n╔═══════════════════════════════════╗");
+            Debug.Log($"║  <color=yellow>틱 {tickCount} - {readyCharacters.Count}명 동시 행동</color>");
+            Debug.Log($"╚═══════════════════════════════════╝");
 
             // 🎯 시간 균열 체크 (행동 순서 섞기)
             if (CheckTimeRiftTrigger())
             {
-                ShuffleActionOrder(actionOrder);
+                ShuffleActionOrder(readyCharacters);
             }
 
-            Debug.Log("\n<color=magenta>【 행동 순서 】</color>");
-            for (int i = 0; i < actionOrder.Count; i++)
+            Debug.Log("\n<color=magenta>【 동시 발동 순서 】</color>");
+            for (int i = 0; i < readyCharacters.Count; i++)
             {
-                var (character, isPlayer) = actionOrder[i];
+                var (character, isPlayer) = readyCharacters[i];
                 string team = isPlayer ? "<color=cyan>아군</color>" : "<color=red>적군</color>";
-                Debug.Log($"  {i + 1}. {team} {character.name} (SPD:{character.currentSpeed})");
+                float gauge = actionGauges.ContainsKey(character) ? actionGauges[character] : 0;
+                Debug.Log($"  [{i + 1}] {team} {character.name} (SPD:{character.currentSpeed}, 게이지:{gauge:F1})");
             }
 
-            // 순서대로 행동 실행
-            foreach (var (character, isPlayer) in actionOrder)
+            // 🎯 동시 발동 처리 (모두 행동 후 한꺼번에 결과 적용)
+            foreach (var (character, isPlayer) in readyCharacters)
             {
-                if (character.currentHealth <= 0) continue;
+                if (character.currentHealth <= 0) 
+                {
+                    ConsumeActionGauge(character);
+                    continue;
+                }
 
                 Debug.Log($"\n─────────────────────────────");
                 LogCharacterTurn(character, isPlayer);
@@ -341,7 +468,8 @@ public class BattleSystem : MonoBehaviour
                 {
                     Debug.Log($"<color=gray>{character.name}은(는) 기절 상태로 행동 불가!</color>");
                     AddBattleLog($"{character.name}은(는) 기절 상태입니다!");
-                    yield return new WaitForSeconds(actionDelay);
+                    ConsumeActionGauge(character);
+                    yield return new WaitForSeconds(actionDelay * 0.5f);
                     continue;
                 }
 
@@ -359,27 +487,13 @@ public class BattleSystem : MonoBehaviour
                 // 공격 실행
                 ExecuteAttack(character, isPlayer);
 
-                // 🎯 재행동 큐 처리
-                while (hasImmediateAction && actionQueue.Count > 0)
-                {
-                    var (immediateChar, immediateIsPlayer) = actionQueue.Dequeue();
-                    
-                    if (immediateChar.currentHealth > 0 && immediateChar.isAlive)
-                    {
-                        Debug.Log($"\n<color=yellow>━━━ 즉시 재행동! ━━━</color>");
-                        ExecuteAttack(immediateChar, immediateIsPlayer);
-                    }
-                    
-                    if (actionQueue.Count == 0)
-                        hasImmediateAction = false;
-                        
-                    yield return new WaitForSeconds(actionDelay);
-                }
+                // 게이지 소모
+                ConsumeActionGauge(character);
 
                 // UI 업데이트
                 UpdateBattleUI();
 
-                yield return new WaitForSeconds(actionDelay);
+                yield return new WaitForSeconds(actionDelay * 0.5f);
 
                 // 전투 종료 체크
                 if (CheckBattleEnd())
@@ -388,11 +502,14 @@ public class BattleSystem : MonoBehaviour
                 }
             }
 
-            // 턴 종료 처리
-            ProcessTurnEnd();
+            Debug.Log($"\n<color=yellow>━━━ 동시 발동 종료 ━━━</color>");
 
             // 턴 종료 후 상태 출력
-            LogTeamStatus();
+            if (tickCount % 10 == 0) // 10틱마다 상태 출력
+            {
+                LogTeamStatus();
+                LogActionGauges();
+            }
 
             // UI 업데이트
             UpdateBattleUI();
@@ -403,10 +520,36 @@ public class BattleSystem : MonoBehaviour
                 break;
             }
 
-            yield return new WaitForSeconds(actionDelay);
+            yield return new WaitForSeconds(actionDelay * 0.3f);
+        }
+
+        if (tickCount >= maxTicks)
+        {
+            Debug.LogWarning("최대 틱 수 도달! 전투 강제 종료");
         }
 
         EndBattle();
+    }
+    
+    // ============================================
+    // 행동 게이지 상태 로그
+    // ============================================
+    
+    private void LogActionGauges()
+    {
+        Debug.Log("\n<color=yellow>━━━ 행동 게이지 상태 ━━━</color>");
+        
+        // 게이지 순으로 정렬
+        var sortedGauges = actionGauges.OrderByDescending(kvp => kvp.Value).ToList();
+        
+        foreach (var kvp in sortedGauges)
+        {
+            var character = kvp.Key;
+            var gauge = kvp.Value;
+            string team = characterIsPlayer[character] ? "<color=cyan>[아군]</color>" : "<color=red>[적군]</color>";
+            
+            Debug.Log($"  {team} {character.name}: {gauge:F1}/100 (SPD:{character.currentSpeed})");
+        }
     }
 
     // ============================================
@@ -485,52 +628,6 @@ public class BattleSystem : MonoBehaviour
             // UI 매니저를 통해 실시간 업데이트
             // uiManager.UpdateBattleUnits(playerTeam, enemyTeam);
         }
-    }
-
-    // ============================================
-    // 행동 순서 결정
-    // ============================================
-
-    private List<(CharacterInstance character, bool isPlayer)> DetermineActionOrder()
-    {
-        List<(CharacterInstance, bool)> allCharacters = new List<(CharacterInstance, bool)>();
-
-        foreach (var character in playerTeam)
-        {
-            if (character.currentHealth > 0)
-                allCharacters.Add((character, true));
-        }
-
-        foreach (var character in enemyTeam)
-        {
-            if (character.currentHealth > 0)
-                allCharacters.Add((character, false));
-        }
-
-        // 속도로 정렬 (높은 속도부터)
-        allCharacters.Sort((a, b) => b.Item1.currentSpeed.CompareTo(a.Item1.currentSpeed));
-
-        // 속도가 2배 이상 차이나면 추가 행동
-        List<(CharacterInstance, bool)> finalOrder = new List<(CharacterInstance, bool)>();
-
-        foreach (var entry in allCharacters)
-        {
-            finalOrder.Add(entry);
-
-            // 가장 느린 상대보다 2배 빠르면 한 번 더 행동
-            var opponents = allCharacters.Where(e => e.Item2 != entry.Item2).ToList();
-            if (opponents.Count > 0)
-            {
-                int minOpponentSpeed = opponents.Min(e => e.Item1.currentSpeed);
-                if (entry.Item1.currentSpeed >= minOpponentSpeed * 2)
-                {
-                    finalOrder.Add(entry);
-                    Debug.Log($"<color=yellow>{entry.Item1.name}은(는) 속도가 2배 이상 빨라 재행동!</color>");
-                }
-            }
-        }
-
-        return finalOrder;
     }
 
     // ============================================
@@ -785,78 +882,6 @@ public class BattleSystem : MonoBehaviour
     }
 
     // ============================================
-    // 턴 처리
-    // ============================================
-
-    private void ProcessTurnStart()
-    {
-        // 패시브 스킬 적용 (Always 타입)
-        if (SkillExecutor.Instance != null)
-        {
-            foreach (var character in playerTeam.Where(c => c.isAlive))
-            {
-                SkillExecutor.Instance.ApplyPassiveSkills(
-                    character,
-                    PassiveTriggerType.Always,
-                    playerTeam,
-                    enemyTeam
-                );
-            }
-            
-            foreach (var character in enemyTeam.Where(c => c.isAlive))
-            {
-                SkillExecutor.Instance.ApplyPassiveSkills(
-                    character,
-                    PassiveTriggerType.Always,
-                    enemyTeam,
-                    playerTeam
-                );
-            }
-        }
-    }
-
-    private void ProcessTurnEnd()
-    {
-        Debug.Log("\n<color=yellow>━━━ 턴 종료 효과 ━━━</color>");
-
-        // 스킬 쿨다운 감소
-        foreach (var character in playerTeam.Concat(enemyTeam))
-        {
-            if (character.skills != null)
-            {
-                foreach (var skill in character.skills)
-                {
-                    skill.ReduceCooldown();
-                }
-            }
-        }
-
-        // 턴 종료 패시브 스킬
-        if (SkillExecutor.Instance != null)
-        {
-            foreach (var character in playerTeam.Where(c => c.isAlive))
-            {
-                SkillExecutor.Instance.ApplyPassiveSkills(
-                    character,
-                    PassiveTriggerType.TurnEnd,
-                    playerTeam,
-                    enemyTeam
-                );
-            }
-            
-            foreach (var character in enemyTeam.Where(c => c.isAlive))
-            {
-                SkillExecutor.Instance.ApplyPassiveSkills(
-                    character,
-                    PassiveTriggerType.TurnEnd,
-                    enemyTeam,
-                    playerTeam
-                );
-            }
-        }
-    }
-
-    // ============================================
     // 캐릭터 사망 처리
     // ============================================
 
@@ -913,6 +938,13 @@ public class BattleSystem : MonoBehaviour
                     isPlayerUnit ? enemyTeam : playerTeam
                 );
             }
+        }
+        
+        // 게이지에서 제거
+        if (actionGauges.ContainsKey(deadCharacter))
+        {
+            actionGauges.Remove(deadCharacter);
+            characterIsPlayer.Remove(deadCharacter);
         }
     }
 

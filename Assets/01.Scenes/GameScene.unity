@@ -2875,14 +2875,6 @@ MonoBehaviour:
   instantBattle: 0
   godMode: 0
   enemyFormationNames: []
-  gameManager: {fileID: 0}
-  shopSystem: {fileID: 0}
-  battleSystem: {fileID: 0}
-  showUI: 1
-  scrollPosition: {x: 0, y: 0}
-  allCharacters: []
-  characterNames: []
-  selectedSpawnIndex: 0
 --- !u!4 &1714857996
 Transform:
   m_ObjectHideFlags: 0
