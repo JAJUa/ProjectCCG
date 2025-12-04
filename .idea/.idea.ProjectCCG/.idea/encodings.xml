@@ -7,5 +7,6 @@
     <file url="file://$PROJECT_DIR$/Assets/02.Scripts/Core/GameUIManager.cs" charset="x-windows-949" />
     <file url="file://$PROJECT_DIR$/Assets/02.Scripts/Core/SkillDataSO.cs" charset="x-windows-949" />
     <file url="file://$PROJECT_DIR$/Assets/02.Scripts/Core/SkillSystem.cs" charset="x-windows-949" />
+    <file url="file://$PROJECT_DIR$/Assets/02.Scripts/Tools/Manager/PoolingManager.cs" charset="x-windows-949" />
   </component>
 </project>

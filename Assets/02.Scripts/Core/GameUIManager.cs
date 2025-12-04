@@ -12,23 +12,26 @@ public class GameUIManager : MonoBehaviour
     public Text playerRoundText;
 
     [Header("상점 UI")]
+    public ShopVisualManager shopVisualManager; // TODO: 밑에들 싹 다 지우기.
     public GameObject shopPanel;
-    public Transform shopCardContainer;
-    public GameObject cardPrefab;
+    public GameObject shopWorld;
+    //public Transform shopCardContainer;
+    //public GameObject cardPrefab;
     public Button refreshShopButton;
     public Button startBattleButton;
     public Text shopGoldText;
 
-    [Header("덱 편성 UI")]
-    public Transform formationContainer;
-    public GameObject formationSlotPrefab;
-    public Text formationInfoText;
+    //[Header("덱 편성 UI")]
+    //public Transform formationContainer;
+    //public GameObject formationSlotPrefab;
+    //public Text formationInfoText;
 
     [Header("전투 UI")]
     public GameObject battlePanel;
-    public Transform playerBattleContainer;
-    public Transform enemyBattleContainer;
-    public GameObject battleUnitPrefab;
+    public GameObject battleWorld;
+    //public Transform playerBattleContainer;
+    //public Transform enemyBattleContainer;
+    //public GameObject battleUnitPrefab;
     public Text battleLogText;
     public ScrollRect battleLogScrollRect;
 
@@ -41,19 +44,19 @@ public class GameUIManager : MonoBehaviour
     // 매니저 참조
     private BackendGameManager gameManager;
     private ShopSystem shopSystem;
-    private BattleSystem battleSystem;
+    //private BattleSystem battleSystem;
 
     // 현재 표시된 카드 UI들
-    private List<GameObject> currentShopCards = new List<GameObject>();
-    private List<GameObject> currentFormationSlots = new List<GameObject>();
-    private List<GameObject> currentBattleUnits = new List<GameObject>();
+    //private List<GameObject> currentShopCards = new List<GameObject>();
+    //private List<GameObject> currentFormationSlots = new List<GameObject>();
+    //private List<GameObject> currentBattleUnits = new List<GameObject>();
 
     void Start()
     {
         // 매니저 참조
         gameManager = BackendGameManager.Instance;
         shopSystem = GetComponent<ShopSystem>();
-        battleSystem = GetComponent<BattleSystem>();
+        //battleSystem = GetComponent<BattleSystem>();
 
         // 버튼 이벤트 연결
         startMatchButton.onClick.AddListener(OnStartMatchClicked);
@@ -101,6 +104,9 @@ public class GameUIManager : MonoBehaviour
         shopPanel.SetActive(false);
         battlePanel.SetActive(false);
         resultPanel.SetActive(false);
+        
+        shopWorld.SetActive(false);
+        battleWorld.SetActive(false);
     }
 
     private void ShowShop()
@@ -109,9 +115,14 @@ public class GameUIManager : MonoBehaviour
         shopPanel.SetActive(true);
         battlePanel.SetActive(false);
         resultPanel.SetActive(false);
+        
+        shopWorld.SetActive(true);
+        battleWorld.SetActive(false);
+        
+        //shopVisualManager?.RefreshShop();
 
-        UpdateShopUI();
-        UpdateFormationUI();
+        //UpdateShopUI();
+        //UpdateFormationUI();
     }
 
     private void ShowBattle()
@@ -120,8 +131,12 @@ public class GameUIManager : MonoBehaviour
         shopPanel.SetActive(false);
         battlePanel.SetActive(true);
         resultPanel.SetActive(false);
+        
+        battleWorld.SetActive(true);
+        shopWorld.SetActive(false);
 
-        UpdateBattleUI();
+        //UpdateBattleUI();
+        //battleVisualManager.UpdateAllCharacters();
     }
 
     private void ShowResult(BattleResult result)
@@ -185,7 +200,7 @@ public class GameUIManager : MonoBehaviour
         ShowShop();
     }
 
-    private void UpdateShopUI()
+    /*private void UpdateShopUI()
     {
         // 기존 카드 UI 제거
         foreach (var card in currentShopCards)
@@ -239,13 +254,14 @@ public class GameUIManager : MonoBehaviour
             UpdateShopUI();
             UpdateFormationUI();
         }
-    }
+    }*/
 
     private void OnRefreshShopClicked()
     {
         if (shopSystem.RefreshShop())
         {
-            UpdateShopUI();
+            //UpdateShopUI();
+            shopVisualManager?.Initialize();
         }
     }
 
@@ -253,6 +269,7 @@ public class GameUIManager : MonoBehaviour
     // 덱 편성 UI
     // ============================================
 
+    /*
     private void UpdateFormationUI()
     {
         // 기존 슬롯 제거
@@ -309,7 +326,7 @@ public class GameUIManager : MonoBehaviour
     {
         gameManager.RemoveFromFormation(index);
         UpdateFormationUI();
-    }
+    }*/
 
     private void OnStartBattleClicked()
     {
@@ -329,6 +346,7 @@ public class GameUIManager : MonoBehaviour
 
     private void UpdateBattleUI()
     {
+        /*
         // [추가] 데이터 유효성 검사 (Null 체크)
         if (gameManager == null || gameManager.currentMatch == null) return;
         
@@ -381,7 +399,7 @@ public class GameUIManager : MonoBehaviour
             currentBattleUnits.Add(unitObj);
         }
 
-        battleLogText.text = "전투 시작!";
+        battleLogText.text = "전투 시작!";*/
     }
 
     public void AddBattleLog(string message)

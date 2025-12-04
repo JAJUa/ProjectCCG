@@ -13,13 +13,16 @@ public class BattleSystem : MonoBehaviour
     private BattleResult battleResult;
 
     // 전투 설정
-    private float actionDelay = 0.5f;
+    [SerializeField] private float actionDelay = 1.5f;
 
     // 전투 상태
     private bool isBattleActive = false;
 
     // UI 참조
     private GameUIManager uiManager;
+    
+    // 배틀 비주얼 매니저 참조
+    private BattleVisualManager visualManager;
 
     // 전투 UI 업데이트를 위한 이벤트
     public System.Action<List<CharacterInstance>, List<CharacterInstance>> OnBattleUIUpdate;
@@ -46,6 +49,7 @@ public class BattleSystem : MonoBehaviour
     void Start()
     {
         uiManager = GetComponent<GameUIManager>();
+        visualManager = GetComponent<BattleVisualManager>();
     }
 
     // ============================================
@@ -63,6 +67,10 @@ public class BattleSystem : MonoBehaviour
         // 시드 초기화
         _battleRng = new System.Random(seed);
         Debug.Log($"<color=green>전투 시스템 난수 초기화 완료 (Seed: {seed})</color>");
+        
+        // 배틀 시작 전 자동 정렬 (빈칸 제거)
+        playerTeam = CompactFormation(playerFormation);
+        enemyTeam = CompactFormation(enemyFormation);
 
         // 팀 복사 (원본 데이터 보호)
         playerTeam = new List<CharacterInstance>();
@@ -115,8 +123,29 @@ public class BattleSystem : MonoBehaviour
         
         // 🎯 CTB 시스템 초기화
         InitializeActionGauges();
+        
+        // ⚠️ 추가: 비주얼 매니저 초기화
+        visualManager?.InitializeBattle(playerTeam, enemyTeam);
 
         StartCoroutine(BattleLoop());
+    }
+    
+    // 배틀 시작 시 편성 빈칸 제거
+    private List<CharacterInstance> CompactFormation(List<CharacterInstance> formation)
+    {
+        List<CharacterInstance> compacted = new List<CharacterInstance>();
+    
+        foreach (var character in formation)
+        {
+            if (character != null)
+            {
+                compacted.Add(character);
+            }
+        }
+    
+        Debug.Log($"[BattleSystem] 편성 압축: {formation.Count}명 → {compacted.Count}명");
+    
+        return compacted;
     }
     
     // ============================================
@@ -622,12 +651,12 @@ public class BattleSystem : MonoBehaviour
     private void UpdateBattleUI()
     {
         OnBattleUIUpdate?.Invoke(playerTeam, enemyTeam);
-
-        if (uiManager != null)
-        {
-            // UI 매니저를 통해 실시간 업데이트
-            // uiManager.UpdateBattleUnits(playerTeam, enemyTeam);
-        }
+        
+        // 비주얼 매니저를 통한 UI 업데이트
+        visualManager?.UpdateAllCharacters(playerTeam, enemyTeam);
+        
+        // TODO: UIManager 통한 UI 업데이트
+        // uiManager?.UpdateBattleUnits(playerTeam, enemyTeam);
     }
 
     // ============================================
@@ -656,6 +685,9 @@ public class BattleSystem : MonoBehaviour
                 target
             );
         }
+        
+        // 공격 애니메이션 / 피격 애니메이션 TODO: 피격을 여기서 관리하기 좀 애메함
+        visualManager?.PlayAttackAnimation(attacker, target);
 
         int damage = CalculateDamage(attacker, target);
         int previousHealth = target.currentHealth;
@@ -888,6 +920,9 @@ public class BattleSystem : MonoBehaviour
     private void OnCharacterDeath(CharacterInstance deadCharacter, bool isPlayerUnit)
     {
         List<CharacterInstance> team = isPlayerUnit ? playerTeam : enemyTeam;
+        
+        // 사망 애니메이션 및 위치 조정
+        visualManager?.OnCharacterDeath(deadCharacter, playerTeam, enemyTeam); 
 
         // 🎯 영혼이 죽었는지 체크
         bool isSoul = deadCharacter.buffs.Any(b => b.type == BuffType.Soul);

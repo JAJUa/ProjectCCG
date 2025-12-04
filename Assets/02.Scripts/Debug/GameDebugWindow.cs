@@ -9,6 +9,7 @@ using System.Linq;
 /// </summary>
 public class GameDebugWindow : EditorWindow
 {
+    /*
     private BackendGameManager gameManager;
     private ShopSystem shopSystem;
     private BattleSystem battleSystem;
@@ -839,6 +840,6 @@ public class GameDebugWindow : EditorWindow
         {
             AddLog($"❌ {logString}");
         }
-    }
+    }*/
 }
 #endif

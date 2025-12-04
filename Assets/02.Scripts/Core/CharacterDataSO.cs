@@ -1,4 +1,3 @@
-
 using System.Collections.Generic;
 using UnityEngine;
 using tools.Stats;
@@ -108,9 +107,11 @@ public class EvolutionRequirements
 [System.Serializable]
 public class CharacterResources
 {
-    public Sprite characterIcon;
-    public Sprite characterPortrait;
+    [Header("비주얼")]
+    public Sprite characterSprite; // 배틀에서 사용할 단일 스프라이트
     public RuntimeAnimatorController animatorController;
+    
+    [Header("사운드")]
     public AudioClip attackSound;
     public AudioClip skillSound;
     public AudioClip deathSound;
@@ -191,7 +192,7 @@ public class CharacterInstance
     public List<ElementType> elements;
     public List<BuffData> buffs = new List<BuffData>();
 
-    // 하위 호환성을 위한 프로퍼티 (기존 코드에서 사용)
+    // 하위 호환성을 위한 프로퍼티
     public int baseAttack => stats.baseAttack;
     public int baseHealth => stats.baseHealth;
     public int baseSpeed => stats.baseSpeed;

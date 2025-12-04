@@ -174,8 +174,8 @@ public class BackendGameManager : MonoBehaviour
             gold = config.startGold,
             health = config.startHealth,
             round = 1,
-            ownedCharacters = new List<CharacterInstance>(),
-            currentFormation = new List<CharacterInstance>()
+            ownedCharacters = new List<CharacterInstance>()
+            // currentFormation 제거 (생성자에서 자동 초기화)
         };
 
         // 시작 캐릭터 지급 (예시 - CharacterDataSO를 로드해야 함)
@@ -276,7 +276,6 @@ public class BackendGameManager : MonoBehaviour
     
     private PlayerDeckData CreateAIDeck()
     {
-        // AI 덱 생성 (간단한 예시)
         PlayerDeckData aiDeck = new PlayerDeckData
         {
             playerId = "AI_Player",
@@ -284,13 +283,13 @@ public class BackendGameManager : MonoBehaviour
             health = config.startHealth,
             round = 1
         };
-        
-        // AI 기본 캐릭터 추가 (CharacterDataSO에서 로드)
+    
+        // AI 기본 캐릭터 추가
         CharacterDataSO[] allCharacters = Resources.LoadAll<CharacterDataSO>("Characters");
         for(int i = 0; i < 3 && i < allCharacters.Length; i++)
         {
             var randomChar = allCharacters[GetLogicRandom(0, allCharacters.Length)].CreateInstance();
-            aiDeck.currentFormation.Add(randomChar);
+            aiDeck.currentFormation[i] = randomChar; // ? Dictionary 방식
         }
 
         return aiDeck;
@@ -358,7 +357,7 @@ public class BackendGameManager : MonoBehaviour
     // TODO: UI추가 근데 굳이 코루틴 써야하나.
     private IEnumerator ShopTimer()
     {
-        float timeLeft = 30f;
+        float timeLeft = 999f;
         while (timeLeft > 0)
         {
             timeLeft -= Time.deltaTime;
@@ -406,13 +405,17 @@ public class BackendGameManager : MonoBehaviour
         currentMatch.currentPhase = "Sync";
         Debug.Log("전투 준비: 덱 데이터 전송 중...");
 
-        // 내 덱 직렬화
         NetworkDeckData myNetDeck = new NetworkDeckData();
-        foreach(var unit in currentPlayerDeck.currentFormation)
+    
+        // ? Dictionary 순회 수정
+        foreach(var kvp in currentPlayerDeck.currentFormation)
         {
+            int slotIndex = kvp.Key;
+            CharacterInstance unit = kvp.Value;
+        
             myNetDeck.units.Add(new NetworkUnitData { 
-                characterID = unit.dataSource.name, // SO 파일 이름 사용
-                positionIndex = 0 // 실제 그리드 인덱스 필요
+                characterID = unit.id, // dataSource.name → id
+                positionIndex = slotIndex // 실제 슬롯 인덱스
             });
         }
         myNetDeck.currentHealth = currentPlayerDeck.health;
@@ -435,38 +438,56 @@ public class BackendGameManager : MonoBehaviour
         Debug.Log("상대 덱 수신 완료. 전투 시작.");
         
         // 네트워크 데이터를 실제 객체로 변환
-        List<CharacterInstance> enemyFormation = new List<CharacterInstance>();
+        Dictionary<int, CharacterInstance> enemyFormation = new Dictionary<int, CharacterInstance>();
         foreach(var netUnit in enemyNetDeck.units)
         {
-            // Resources에서 SO 로드하여 인스턴스 생성
-            CharacterDataSO data = Resources.Load<CharacterDataSO>($"Characters/{netUnit.characterID}");
+            CharacterDataSO data = Resources.Load<CharacterDataSO>($"Characters/Character_{netUnit.characterID}");
+            Debug.Log($"리이소스: {netUnit.characterID} / Characters/Character_{netUnit.characterID} / 이거뜨면 성공: {data.characterID}");
+            
             if(data != null)
             {
-                enemyFormation.Add(data.CreateInstance());
+                CharacterInstance instance = data.CreateInstance();
+        
+                // ? null 체크 추가
+                if (instance != null)
+                {
+                    enemyFormation[netUnit.positionIndex] = instance;
+                    Debug.Log($"? {netUnit.characterID} → Slot {netUnit.positionIndex}");
+                }
+                else
+                {
+                    Debug.LogError($"? CreateInstance() null: {netUnit.characterID}");
+                }
             }
+            else
+            {
+                Debug.LogError($"? Resources.Load 실패: {netUnit.characterID}");
+            }
+            /*if(data != null)
+            {
+                enemyFormation[netUnit.positionIndex] = data.CreateInstance();
+            }*/
         }
 
         // 전투 시작
         StartBattlePhase(enemyFormation);
     }
     
-    private void StartBattlePhase(List<CharacterInstance> enemyFormation)
+    private void StartBattlePhase(Dictionary<int, CharacterInstance> enemyFormation)
     {
-        // [추가] 안전장치: 혹시라도 currentMatch가 없으면 중단
         if(currentMatch == null) 
         {
             Debug.LogError("StartBattlePhase 실패: currentMatch가 null입니다.");
             return;
         }
+        
+        Debug.Log("에너미포메션~: " + enemyFormation);
     
         currentMatch.currentPhase = "Battle";
         
-        // [추가] 문제 해결: 적군 데이터를 currentMatch에 넣어줘야 UI에서 표시됨
+        // 적군 데이터를 currentMatch에 넣어줘야 UI에서 표시됨
         if (currentMatch.player2Deck == null) currentMatch.player2Deck = new PlayerDeckData();
         currentMatch.player2Deck.currentFormation = enemyFormation;
-    
-        // 적군 덱 정보를 currentMatch에 반영해야 UI가 그릴 수 있음
-        //currentMatch.player2Deck.currentFormation = enemyFormation;
 
         Debug.Log($"라운드 {currentMatch.currentRound} - 전투 단계 시작");
     
@@ -474,10 +495,29 @@ public class BackendGameManager : MonoBehaviour
         int roundSeed = _logicRandom.Next(); 
 
         // 1. 전투 시스템 시작
-        GetComponent<BattleSystem>().StartBattle(currentPlayerDeck.currentFormation, enemyFormation, roundSeed);
-    
+        //GetComponent<BattleSystem>().StartBattle(currentPlayerDeck.currentFormation, enemyFormation, roundSeed);
+        GetComponent<BattleSystem>().StartBattle(
+            ConvertFormationToList(currentPlayerDeck.currentFormation),
+            ConvertFormationToList(enemyFormation),
+            roundSeed
+        );
+        
         // 2. UI 갱신 알림
         OnBattleStart?.Invoke();
+    }
+    
+    // Helper 메서드 추가??
+    private List<CharacterInstance> ConvertFormationToList(Dictionary<int, CharacterInstance> formation)
+    {
+        List<CharacterInstance> list = new List<CharacterInstance>();
+        for (int i = 0; i < 6; i++)
+        {
+            if (formation.ContainsKey(i))
+            {
+                list.Add(formation[i]);
+            }
+        }
+        return list;
     }
     
     // BattleSystem에서 전투 종료 시 호출 (기존 코드 OnBattleComplete 수정)
@@ -707,7 +747,8 @@ public class BackendGameManager : MonoBehaviour
     
     public bool CanAddToFormation()
     {
-        return currentPlayerDeck.currentFormation.Count < config.maxFormationSlots;
+        // ? Dictionary 버전: GetFormationCount() 사용
+        return currentPlayerDeck.GetFormationCount() < config.maxFormationSlots;
     }
     
     public void AddToFormation(CharacterInstance character)
@@ -717,20 +758,26 @@ public class BackendGameManager : MonoBehaviour
             // 신령 중복 체크
             if(character.type == CharacterType.Spirit)
             {
-                // 기존 신령 제거
-                currentPlayerDeck.currentFormation.RemoveAll(c => c.type == CharacterType.Spirit);
+                // Dictionary 버전: RemoveCharactersByType 사용
+                currentPlayerDeck.RemoveCharactersByType(CharacterType.Spirit);
             }
 
-            currentPlayerDeck.currentFormation.Add(character);
+            // 첫 번째 빈 슬롯에 추가
+            int emptySlot = currentPlayerDeck.FindEmptySlot();
+            if (emptySlot >= 0)
+            {
+                currentPlayerDeck.currentFormation[emptySlot] = character;
+            }
+        
             UpdatePlayerDeck();
         }
     }
     
     public void RemoveFromFormation(int index)
     {
-        if(index >= 0 && index < currentPlayerDeck.currentFormation.Count)
+        if(currentPlayerDeck.currentFormation.ContainsKey(index))
         {
-            currentPlayerDeck.currentFormation.RemoveAt(index);
+            currentPlayerDeck.currentFormation.Remove(index);
             UpdatePlayerDeck();
         }
     }

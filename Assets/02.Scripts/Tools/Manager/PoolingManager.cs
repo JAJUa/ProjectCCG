@@ -26,6 +26,8 @@ namespace Systems.Managers
         private Dictionary<string, Queue<GameObject>> _poolDictionary;
         private Dictionary<string, Transform> _poolParents;
 
+        public void Start() => Init();
+
         public void Init()
         {
             _poolDictionary = new Dictionary<string, Queue<GameObject>>();

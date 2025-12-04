@@ -17,8 +17,7 @@ MonoBehaviour:
   characterType: 0
   evolutionType: 11
   resources:
-    characterIcon: {fileID: 0}
-    characterPortrait: {fileID: 0}
+    characterSprite: {fileID: 0}
     animatorController: {fileID: 0}
     attackSound: {fileID: 0}
     skillSound: {fileID: 0}

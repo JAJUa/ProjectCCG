@@ -6,7 +6,7 @@ using UnityEngine.UI;
 // 전투 유닛 UI
 // ============================================
 
-public class BattleUnitUI : MonoBehaviour
+/*public class BattleUnitUI : MonoBehaviour
 {
     [Header("UI References")]
     public Image unitIcon;
@@ -201,4 +201,4 @@ public class BattleUnitUI : MonoBehaviour
 
         gameObject.SetActive(false);
     }
-}
+}*/

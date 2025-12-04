@@ -9,8 +9,9 @@ using System.Collections.Generic;
 public class PlayerDeckData
 {
     public string playerId;
-    public List<CharacterInstance> ownedCharacters = new List<CharacterInstance>();
-    public List<CharacterInstance> currentFormation = new List<CharacterInstance>(); // 최대 6개
+    public List<CharacterInstance> ownedCharacters = new List<CharacterInstance>(); // 이거 지울까, 생각중
+    public Dictionary<int, CharacterInstance> currentFormation = new Dictionary<int, CharacterInstance>(); // 인덱스: 0~5
+    
     public int gold;
     public int health;
     public int round;
@@ -20,6 +21,111 @@ public class PlayerDeckData
         gold = 10;
         health = 100;
         round = 1;
+        currentFormation = new Dictionary<int, CharacterInstance>();
+    }
+    
+    // ============================================
+    // 유틸리티 메서드
+    // ============================================
+    
+    /// <summary>
+    /// 편성에서 특정 슬롯에 캐릭터가 있는지 확인
+    /// </summary>
+    public bool HasCharacterAt(int slotIndex)
+    {
+        return currentFormation.ContainsKey(slotIndex);
+    }
+    
+    /// <summary>
+    /// 편성의 총 캐릭터 수
+    /// </summary>
+    public int GetFormationCount()
+    {
+        return currentFormation.Count;
+    }
+    
+    /// <summary>
+    /// 편성에서 빈 슬롯 찾기 (0~5 중 첫 번째 빈 슬롯)
+    /// </summary>
+    public int FindEmptySlot()
+    {
+        for (int i = 0; i < 6; i++)
+        {
+            if (!currentFormation.ContainsKey(i))
+            {
+                return i;
+            }
+        }
+        return -1; // 모두 찼음
+    }
+    
+    /// <summary>
+    /// 편성을 List로 변환 (배틀용 - 빈칸 제거)
+    /// </summary>
+    public List<CharacterInstance> GetFormationAsList()
+    {
+        List<CharacterInstance> list = new List<CharacterInstance>();
+        
+        // 인덱스 순서대로 정렬하여 추가
+        for (int i = 0; i < 6; i++)
+        {
+            if (currentFormation.ContainsKey(i))
+            {
+                list.Add(currentFormation[i]);
+            }
+        }
+        
+        return list;
+    }
+    
+    /// <summary>
+    /// 특정 타입의 캐릭터 모두 제거 (신령 교체용)
+    /// </summary>
+    public void RemoveCharactersByType(CharacterType type)
+    {
+        List<int> toRemove = new List<int>();
+        
+        foreach (var kvp in currentFormation)
+        {
+            if (kvp.Value.type == type)
+            {
+                toRemove.Add(kvp.Key);
+            }
+        }
+        
+        foreach (int key in toRemove)
+        {
+            currentFormation.Remove(key);
+        }
+    }
+    
+    /// <summary>
+    /// 특정 캐릭터가 편성의 어느 슬롯에 있는지 찾기
+    /// </summary>
+    public int FindCharacterSlot(CharacterInstance character)
+    {
+        foreach (var kvp in currentFormation)
+        {
+            if (kvp.Value == character)
+            {
+                return kvp.Key;
+            }
+        }
+        return -1; // 없음
+    }
+    
+    /// <summary>
+    /// 특정 캐릭터를 편성에서 제거
+    /// </summary>
+    public bool RemoveCharacter(CharacterInstance character)
+    {
+        int slot = FindCharacterSlot(character);
+        if (slot >= 0)
+        {
+            currentFormation.Remove(slot);
+            return true;
+        }
+        return false;
     }
 }
 

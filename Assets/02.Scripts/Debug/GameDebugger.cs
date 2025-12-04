@@ -9,6 +9,7 @@ using UnityEditor;
 /// </summary>
 public class GameDebugger : MonoBehaviour
 {
+    /*
     [Header("📋 빠른 설정")]
     [SerializeField] private bool enableDebugMode = true;
     [SerializeField] private bool showDebugUI = true;
@@ -896,6 +897,6 @@ public class GameDebuggerEditor : Editor
 
         EditorGUILayout.Space(5);
         EditorGUILayout.HelpBox("단축키\nF1: UI 토글\nF2: 골드 +100\nF3: 무료 새로고침\nF4: 전투 시작\nF5: 다음 라운드", MessageType.Info);
-    }
+    }*/
 }
 #endif
