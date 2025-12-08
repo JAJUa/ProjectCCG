@@ -1,0 +1,39 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b387e484f2bdb4d45ae6abb7df954551, type: 3}
+  m_Name: Character_CHAR_S011
+  m_EditorClassIdentifier: 
+  characterID: CHAR_S011
+  characterName: "\uC601\uD63C\uC220\uC0AC"
+  characterType: 0
+  evolutionType: 11
+  resources:
+    characterSprite: {fileID: 0}
+    animatorController: {fileID: 9100000, guid: 5c48d7c0e2400ca4c95e295dc8f91900, type: 2}
+    attackSound: {fileID: 0}
+    skillSound: {fileID: 0}
+    deathSound: {fileID: 0}
+  buyCost: 5
+  baseAttack: 11
+  baseHealth: 22
+  baseSpeed: 10
+  evolutionRequirements:
+    attackThreshold: 20
+    healthThreshold: 30
+    speedThreshold: 15
+    requiredAttributes: []
+    requiredAttributeCount: 3
+  skillDescription: "\uC544\uAD70 \uC0AC\uB9DD\uC2DC \uC601\uD63C \uC18C\uD658"
+  skills:
+  - {fileID: 11400000, guid: e6a997fd3848ded4e8b5232d7908b16d, type: 2}
+  passiveSkills: []
+  elements: 04000000

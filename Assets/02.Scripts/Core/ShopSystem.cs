@@ -93,7 +93,7 @@ public class ShopSystem : MonoBehaviour
         currentShop = new ShopData();
         currentShop.availableCharacters.Clear();
 
-        // ⚠️ 수정: 중복 방지 로직 추가
+        // 중복 방지 로직 추가
         List<CharacterDataSO> usedCharacters = new List<CharacterDataSO>();
         
         for (int i = 0; i < shopSlotCount; i++)
@@ -121,7 +121,7 @@ public class ShopSystem : MonoBehaviour
         return true;
     }
 
-    // ⚠️ 신규: 중복 없이 신도자 가져오기
+    // 중복 없이 신도자 가져오기
     private CharacterInstance GetRandomFollowerWithoutDuplicates(List<CharacterDataSO> usedCharacters)
     {
         if (followerPool.Count == 0) return null;
@@ -335,15 +335,7 @@ public class ShopSystem : MonoBehaviour
         int sellPrice = character.buyCost;
 
         // 판매 시 스킬 트리거
-        if (SkillExecutor.Instance != null)
-        {
-            SkillExecutor.Instance.ApplyPassiveSkills(
-                character,
-                PassiveTriggerType.OnSell,
-                gameManager.currentPlayerDeck.GetFormationAsList(), // ✅ List로 변환
-                new List<CharacterInstance>()
-            );
-        }
+        OnSellPassiveHandler.HandleOnSellPassive(character);
 
         // 특수 스킬 발동 체크 (기존 로직)
         CheckSellSkill(character, ref sellPrice);
@@ -610,5 +602,128 @@ public class ShopSystem : MonoBehaviour
     public ShopData GetCurrentShop()
     {
         return currentShop;
+    }
+}
+
+/// <summary>
+/// OnSell 패시브 처리 예시
+/// ShopManager 또는 캐릭터 판매 처리 부분에 추가
+/// </summary>
+public class OnSellPassiveHandler
+{
+    /// <summary>
+    /// ✅ 올바른 OnSell 패시브 처리 방법
+    /// </summary>
+    public static void HandleOnSellPassive(CharacterInstance character)
+    {
+        if (character == null || character.passiveSkills == null)
+            return;
+        
+        // OnSell 패시브 직접 처리
+        foreach (var passive in character.passiveSkills)
+        {
+            if (passive.triggerType == PassiveTriggerType.OnSell)
+            {
+                Debug.Log($"<color=yellow>[OnSell 패시브]</color> {character.name}: {passive.passiveName}");
+                
+                // 패시브 효과 적용
+                foreach (var effect in passive.effects)
+                {
+                    ApplyOnSellEffect(effect, character);
+                }
+            }
+        }
+    }
+    
+    /// <summary>
+    /// OnSell 효과 적용
+    /// </summary>
+    private static void ApplyOnSellEffect(SkillEffect effect, CharacterInstance character)
+    {
+        switch (effect.effectType)
+        {
+            case SkillEffectType.ChangeStat:
+                ApplyStatChange(effect, character);
+                break;
+                
+            case SkillEffectType.Buff:
+                ApplyBuff(effect, character);
+                break;
+                
+            // 필요한 다른 효과 타입 추가
+        }
+    }
+    
+    /// <summary>
+    /// 스탯 변경 (예: 굶주린 노예 - 판매 시 공격력 증가)
+    /// </summary>
+    private static void ApplyStatChange(SkillEffect effect, CharacterInstance character)
+    {
+        int value = effect.baseValue + (effect.scalingValue * GetTier(character));
+        value = Mathf.RoundToInt(value * effect.multiplier);
+        
+        switch (effect.statType)
+        {
+            case StatType.Attack:
+                character.currentAttack += value;
+                Debug.Log($"  → {character.name} 공격력 증가: +{value} (현재: {character.currentAttack})");
+                break;
+                
+            case StatType.Health:
+                character.currentHealth += value;
+                Debug.Log($"  → {character.name} 체력 증가: +{value} (현재: {character.currentHealth})");
+                break;
+                
+            case StatType.Speed:
+                character.currentSpeed += value;
+                Debug.Log($"  → {character.name} 속도 증가: +{value} (현재: {character.currentSpeed})");
+                break;
+        }
+    }
+    
+    /// <summary>
+    /// 버프 적용
+    /// </summary>
+    private static void ApplyBuff(SkillEffect effect, CharacterInstance character)
+    {
+        int stack = effect.buffStack + (effect.scalingValue * GetTier(character));
+        
+        var buff = new BuffData(effect.buffType, effect.buffDuration, stack);
+        character.buffs.Add(buff);
+        character.ApplyBuff(buff);
+        
+        Debug.Log($"  → {character.name}에게 {effect.buffType} 버프 부여! (스택: {stack})");
+    }
+    
+    /// <summary>
+    /// 캐릭터 티어 계산
+    /// </summary>
+    private static int GetTier(CharacterInstance character)
+    {
+        // 진화 단계에 따라 티어 반환
+        switch (character.evolutionType)
+        {
+            case EvolutionType.None:
+            case EvolutionType.Swordsman:
+            case EvolutionType.Mage:
+            case EvolutionType.Researcher:
+            case EvolutionType.Negotiator:
+                return 1; // 1성
+                
+            case EvolutionType.BerserkerSwordsman:
+            case EvolutionType.GuardianSwordsman:
+            case EvolutionType.WindSwordsman:
+            case EvolutionType.IceMage:
+            case EvolutionType.FireMage:
+            case EvolutionType.LightningMage:
+            case EvolutionType.Alchemist:
+            case EvolutionType.Spiritist:
+            case EvolutionType.Clockmaker:
+            case EvolutionType.Gambler:
+                return 2; // 2성
+                
+            default:
+                return 1;
+        }
     }
 }

@@ -162,6 +162,24 @@ public class BackendMatchManager : MonoBehaviour
             Debug.LogError($"매칭 서버 접속 실패: {errorInfo}");
         }
     }
+    
+    public void CancelRegistMatchMaking()
+    {
+        Debug.Log("매칭 취소 프로세스 시작");
+        
+        // 매칭 신청 취소
+        Backend.Match.CancelMatchMaking();
+        // 대기방 나가기 (방장은 방을 폭파하게 됨)
+        Backend.Match.LeaveMatchRoom();
+        
+        // 3. 매칭 서버 접속 종료
+        // 이걸 호출해야 SDK 내부 상태가 'Disconnected'가 되어, 다음 접속 시도가 가능해짐
+        Backend.Match.LeaveMatchMakingServer();
+        
+        // 4. 상태 플래그 초기화
+        isConnectMatchServer = false;
+        isJoinGameRoom = false;
+    }
 
     // ============================================
     // 2. 이벤트 핸들러 설정

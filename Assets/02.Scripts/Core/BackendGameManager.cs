@@ -299,15 +299,17 @@ public class BackendGameManager : MonoBehaviour
     {
         isMatching = false;
         Debug.Log("매칭 취소");
+        
+        BackendMatchManager.Instance.CancelRegistMatchMaking();
     }
     
     // 매칭 성사 후 게임 시작
     // TODO: START 너무 많음. 나중에 통합
     public void StartGame(string p1Name, string p2Name, int seed)
     {
-        //_syncedSeed = seed; // 시드 저장 // TODO: _syncedSeed 없어도 될듯 걍
-        // (물론 _syncedSeed + round도 괜찮지만, 아래 방식이 패턴 예측이 더 어렵습니다)
-        _logicRandom = new System.Random(seed);
+        // Random 시스템이 서로 클라이언트와 시드가 동일해야함 (최적화용)
+        _syncedSeed = seed; // 원본 시드 저장 (이 변수는 절대 변경되지 않음)
+        _logicRandom = new System.Random(seed); // 상점용 랜덤 (새로고침 시 상태 변함)
         
         // 데이터 초기화
         currentMatch = new MatchData
@@ -492,7 +494,7 @@ public class BackendGameManager : MonoBehaviour
         Debug.Log($"라운드 {currentMatch.currentRound} - 전투 단계 시작");
     
         // 공유된 기본 시드 + 현재 라운드 번호를 더해서 파생 시드 생성
-        int roundSeed = _logicRandom.Next(); 
+        int roundSeed = GenerateRoundSeed(_syncedSeed, currentMatch.currentRound);
 
         // 1. 전투 시스템 시작
         //GetComponent<BattleSystem>().StartBattle(currentPlayerDeck.currentFormation, enemyFormation, roundSeed);
@@ -504,6 +506,15 @@ public class BackendGameManager : MonoBehaviour
         
         // 2. UI 갱신 알림
         OnBattleStart?.Invoke();
+    }
+    
+    private int GenerateRoundSeed(int baseSeed, int round)
+    {
+        unchecked // 오버플로우 발생 시 에러 없이 순환
+        {
+            // 라운드마다 시드가 겹치지 않게 소수를 곱해서 더함
+            return baseSeed + (round * 7919); 
+        }
     }
     
     // Helper 메서드 추가??

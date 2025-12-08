@@ -1,0 +1,40 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b387e484f2bdb4d45ae6abb7df954551, type: 3}
+  m_Name: Character_CHAR_F004
+  m_EditorClassIdentifier: 
+  characterID: CHAR_F004
+  characterName: "\uC2DC\uC2B9"
+  characterType: 1
+  evolutionType: 0
+  resources:
+    characterSprite: {fileID: 0}
+    animatorController: {fileID: 9100000, guid: 5c48d7c0e2400ca4c95e295dc8f91900, type: 2}
+    attackSound: {fileID: 0}
+    skillSound: {fileID: 0}
+    deathSound: {fileID: 0}
+  buyCost: 3
+  baseAttack: 7
+  baseHealth: 14
+  baseSpeed: 16
+  evolutionRequirements:
+    attackThreshold: 20
+    healthThreshold: 30
+    speedThreshold: 15
+    requiredAttributes: []
+    requiredAttributeCount: 3
+  skillDescription: "\uC2E0\uB839 \uC18D\uB3C4 \uD1A0\uAE00"
+  skills:
+  - {fileID: 11400000, guid: 0a048eb868df595439b6ef6e964e3cbc, type: 2}
+  passiveSkills:
+  - {fileID: 11400000, guid: 36ee644a1cc4a534fb4d717deeb5f7b8, type: 2}
+  elements: 05000000

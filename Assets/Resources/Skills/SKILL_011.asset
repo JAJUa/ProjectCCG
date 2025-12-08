@@ -9,40 +9,29 @@ MonoBehaviour:
   m_GameObject: {fileID: 0}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: bb2549043dac590449a951922e705bac, type: 3}
+  m_Script: {fileID: 11500000, guid: c9008a8d97827054ca76d4a53315cfcd, type: 3}
   m_Name: SKILL_011
   m_EditorClassIdentifier: 
   skillID: SKILL_011
-  skillName: "\uC2EC\uD310\uC758 \uB099\uB8B0"
-  description: "\uB79C\uB364 \uC801 2\uBA85\uC5D0\uAC8C \uACF5\uACA9\uB825 \uBE44\uB840
-    \uBC88\uAC1C \uCD94\uAC00\uACF5\uACA9"
-  skillIcon: {fileID: 0}
-  triggerType: 0
-  triggerChance: 1
-  cooldown: 1
-  targetType: 5
-  maxTargets: 2
-  canTargetSelf: 0
+  skillName: "\uC2DC\uACC4\uD0DC\uC5FD \uD589\uB3D9"
+  description: "\uC2E0\uB839 \uC989\uC2DC \uD589\uB3D9"
+  skillType: 1
+  targetType: 0
+  priority: 45
+  activationChance: 0.3
   effects:
-  - effectType: 0
-    damageCalcType: 1
-    flatValue: 0
-    percentValue: 1
-    percentBasedOn: 0
-    buffType: 3
+  - effectType: 7
+    baseValue: 1
+    scalingValue: 1
+    multiplier: 1
+    damageAmount: 5
+    healAmount: 5
+    buffType: 0
     buffDuration: 2
     buffStack: 1
-    statType: 0
-    modifierType: 0
-    statChangeValue: 0
-    isPermanent: 0
-    specialEffect: 0
-    specialValue: 0
-    specialFloatValue: 0
-    affectAllAllies: 0
-    affectSelf: 0
-    targetPosition: -1
-    grantElement: 0
-  effectPrefab: {fileID: 0}
-  soundEffect: {fileID: 0}
-  skillColor: {r: 1, g: 1, b: 1, a: 1}
+    statType: 2
+    statAmount: 5
+    targetCount: 1
+    affectsSelf: 0
+  skillEffectPrefab: {fileID: 0}
+  skillSound: {fileID: 0}

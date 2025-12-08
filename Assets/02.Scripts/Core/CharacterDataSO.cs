@@ -177,12 +177,14 @@ public class CharacterInstance
     [System.NonSerialized]
     public CharacterDataSO dataSource;
 
+    [Header("기본 정보")]
     public string id;
     public string name;
     public CharacterType type;
     public EvolutionType evolutionType;
     public int buyCost;
 
+    
     public CharacterStats stats;
     public EvolutionRequirements evolutionRequirements;
 
@@ -197,6 +199,7 @@ public class CharacterInstance
     public int baseHealth => stats.baseHealth;
     public int baseSpeed => stats.baseSpeed;
 
+    [Header("현재 스탯")]
     public int currentAttack
     {
         get => Mathf.RoundToInt(stats.attack.Value);
@@ -220,6 +223,7 @@ public class CharacterInstance
     public int speedThreshold => evolutionRequirements.speedThreshold;
 
     public bool isAlive => currentHealth > 0;
+    
     public float healthPercent => stats.health.Value / stats.baseHealth;
 
     /// <summary>

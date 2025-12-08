@@ -1,0 +1,30 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 6841441318681724985e2576279655d3, type: 3}
+  m_Name: Evolution_Researcher_to_Spiritist
+  m_EditorClassIdentifier: 
+  fromType: 9
+  toType: 11
+  conditions:
+  - conditionType: 4
+    statType: 0
+    statThreshold: 20
+    requiredElement: 0
+    requiredCount: 3
+    goldAmount: 30
+    refreshCount: 1
+    soulCount: 2
+  bonusAttack: 7
+  bonusHealth: 12
+  bonusSpeed: 6
+  description: "\uC601\uD63C 2\uBA85 \uC0DD\uC131\uC2DC \uC601\uD63C\uC220\uC0AC\uB85C
+    \uC9C4\uD654"

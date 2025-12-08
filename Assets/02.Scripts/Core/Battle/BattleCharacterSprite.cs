@@ -9,6 +9,7 @@ public class BattleCharacterSprite : MonoBehaviour, IPoolable
 {
     [Header("Components")]
     public SpriteRenderer spriteRenderer;
+    public Animator animator; // ✅ 추가: 애니메이터 참조
     
     [Header("Settings")]
     public bool isPlayerSide = true;
@@ -17,6 +18,11 @@ public class BattleCharacterSprite : MonoBehaviour, IPoolable
     private CharacterInstance characterData;
     private int gridPosition = 0;
     private string poolTag;
+
+    // 애니메이션 해시 (최적화)
+    private static readonly int HashAttack = Animator.StringToHash("Attack");
+    private static readonly int HashHit = Animator.StringToHash("Hit");
+    private static readonly int HashDie = Animator.StringToHash("Die");
 
     void Awake()
     {
@@ -42,6 +48,9 @@ public class BattleCharacterSprite : MonoBehaviour, IPoolable
         transform.DOKill();
         transform.localScale = Vector3.one;
         gameObject.SetActive(true);
+        
+        // 애니메이터 초기화
+        if(animator != null) animator.enabled = false;
     }
 
     public void Initialize(CharacterInstance data, bool isPlayer, int position, string tag)
@@ -51,15 +60,28 @@ public class BattleCharacterSprite : MonoBehaviour, IPoolable
         gridPosition = position;
         poolTag = tag;
         
+        // 1. 기본 스프라이트 설정 (애니메이션 없는 경우 대비)
         if (characterData.dataSource != null && characterData.dataSource.resources.characterSprite != null)
         {
             spriteRenderer.sprite = characterData.dataSource.resources.characterSprite;
         }
         
+        // 2. 애니메이터 컨트롤러 연동
+        if (characterData.dataSource != null && characterData.dataSource.resources.animatorController != null)
+        {
+            animator.runtimeAnimatorController = characterData.dataSource.resources.animatorController;
+            animator.enabled = true;
+        }
+        else
+        {
+            // 애니메이터가 없으면 컴포넌트 끄기 (성능 절약 및 스프라이트 고정)
+            animator.enabled = false;
+        }
+        
         spriteRenderer.flipX = !isPlayerSide;
         spriteRenderer.color = Color.white;
         
-        Debug.Log($"[BattleSprite] {characterData.name} 초기화 (Position: {position})");
+        Debug.Log($"[BattleSprite] {characterData.name} 초기화 (Anim: {animator.enabled})");
     }
 
     // ============================================
@@ -87,6 +109,13 @@ public class BattleCharacterSprite : MonoBehaviour, IPoolable
     
     public void PlayAttackAnimation()
     {
+        // 1. Animator 기반 공격 (있다면 실행)
+        if (animator.enabled)
+        {
+            //animator.SetTrigger(HashAttack);
+        }
+
+        // 2. DOTween 기반 이동 (기존 로직 유지 - 타격감 보완)
         Vector3 originalPos = transform.position;
         Vector3 attackPos = originalPos + (isPlayerSide ? Vector3.left : Vector3.right) * 0.5f;
         
@@ -97,13 +126,26 @@ public class BattleCharacterSprite : MonoBehaviour, IPoolable
     
     public void PlayHitAnimation()
     {
-        // 피격 애니메이션 (흔들림)
+        // 1. Animator 피격
+        if (animator.enabled)
+        {
+            //animator.SetTrigger(HashHit);
+        }
+
+        // 2. DOTween 흔들림 (기존 로직 유지)
         transform.DOShakePosition(0.3f, strength: 0.3f, vibrato: 10);
     }
     
     public void PlayDeathAnimation(System.Action onComplete = null)
     {
-        // 사망 애니메이션 (페이드 아웃)
+        // 1. Animator 사망
+        if (animator.enabled)
+        {
+            //animator.SetTrigger(HashDie);
+            // 애니메이터에 Die 모션이 있다면 여기서 멈추지 않고 계속 재생되거나 마지막 프레임 고정
+        }
+
+        // 2. DOTween 페이드 아웃 (기존 로직 유지)
         Sequence deathSeq = DOTween.Sequence();
         
         // 페이드 아웃

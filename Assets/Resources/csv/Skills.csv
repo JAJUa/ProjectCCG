@@ -1,30 +1,25 @@
-skillID,skillName,description,triggerType,triggerChance,cooldown,targetType,maxTargets,effectType1,damageCalc1,flatValue1,percentValue1,percentBasedOn1,buffType1,buffDuration1,buffStack1,statType1,modifierType1,statChangeValue1,isPermanent1,specialEffect1,specialValue1,specialFloatValue1,affectAllAllies1,affectSelf1,targetPosition1,grantElement1
-SKILL_001,기본 공격,적에게 기본 공격,OnAttack,1,0,Enemy,1,Damage,PercentAttack,0,1.0,Attack,None,0,0,Attack,Add,0,FALSE,None,0,0,FALSE,FALSE,-1,None
-SKILL_002,광기의 일격,공격력 비례 앞 2명 추가공격,OnAttack,1,0,FrontEnemy,2,Damage,PercentAttack,0,0.5,Attack,None,0,0,Attack,Add,0,FALSE,None,0,0,FALSE,FALSE,-1,None
-SKILL_003,냉기 방출,적 1명에게 빙결 부여,OnAttack,1,0,Enemy,1,AddBuff,Flat,0,0,Attack,Freeze,2,1,Attack,Add,0,FALSE,None,0,0,FALSE,FALSE,-1,None
-SKILL_004,화염 방출,적 1명에게 화상 부여,OnAttack,1,0,Enemy,1,AddBuff,Flat,0,0,Attack,Burn,2,1,Attack,Add,0,FALSE,None,0,0,FALSE,FALSE,-1,None
-SKILL_005,뇌격 방출,적 1명에게 번개 부여,OnAttack,1,0,Enemy,1,AddBuff,Flat,0,0,Attack,Lightning,2,1,Attack,Add,0,FALSE,None,0,0,FALSE,FALSE,-1,None
-SKILL_006,영혼 소환,사망한 아군을 영혼으로 부활,OnAllyDeath,1,0,Self,1,Summon,Flat,1,0,Attack,Soul,-1,1,Attack,Add,0,FALSE,None,0,0,FALSE,FALSE,-1,None
-SKILL_007,랜덤 공격,랜덤 적에게 1-3 데미지,OnAttack,1,0,RandomEnemy,1,Damage,Flat,2,0,Attack,None,0,0,Attack,Add,0,FALSE,RandomDamage,3,0,FALSE,FALSE,-1,None
-SKILL_008,빙결 폭발,모든 적에게 빙결 부여,OnAttack,1,2,AllEnemies,99,AddBuff,Flat,0,0,Attack,Freeze,2,1,Attack,Add,0,FALSE,None,0,0,FALSE,FALSE,-1,None
-SKILL_009,화염 폭발,모든 적에게 화상 부여,OnAttack,1,2,AllEnemies,99,AddBuff,Flat,0,0,Attack,Burn,2,1,Attack,Add,0,FALSE,None,0,0,FALSE,FALSE,-1,None
-SKILL_010,번개 폭발,모든 적에게 번개 부여,OnAttack,1,2,AllEnemies,99,AddBuff,Flat,0,0,Attack,Lightning,2,1,Attack,Add,0,FALSE,None,0,0,FALSE,FALSE,-1,None
-SKILL_011,심판의 낙뢰,랜덤 적 2명에게 공격력 비례 번개 추가공격,OnAttack,1,1,RandomEnemy,2,Damage,PercentAttack,0,1.0,Attack,Lightning,2,1,Attack,Add,0,FALSE,None,0,0,FALSE,FALSE,-1,None
-SKILL_012,폭뢰 심판,기절한 적에게 공격력 비례 추가공격,OnAttack,1,0,Enemy,1,Damage,PercentAttack,0,2.0,Attack,None,0,0,Attack,Add,0,FALSE,None,0,0,FALSE,FALSE,-1,None
-SKILL_013,영혼 복제,체력 가장 낮은 아군 2명을 영혼으로 복사,OnAttack,1,3,LowestHPAlly,2,Special,Flat,1,0,Attack,Soul,-1,1,Attack,Add,0,FALSE,CopySoul,2,0,FALSE,FALSE,-1,None
-SKILL_014,행운의 연타,40% 확률로 추가 공격,OnAttack,0.4,0,Enemy,1,Damage,PercentAttack,0,1.0,Attack,None,0,0,Attack,Add,0,FALSE,None,0,0,FALSE,FALSE,-1,None
-SKILL_015,시간 정지,모든 유닛 2턴 기절,OnAttack,1,5,AllEnemies,99,Special,Flat,0,0,Attack,Stun,2,1,Attack,Add,0,FALSE,TimeStop,2,0,FALSE,FALSE,-1,None
-SKILL_016,시간 균열,30% 확률로 행동 순서 재배열,OnAttack,0.3,3,Self,1,Special,Flat,0,0,Attack,None,0,0,Attack,Add,0,FALSE,ShuffleOrder,0,0,FALSE,FALSE,-1,None
-SKILL_017,시계태엽,30% 확률로 신령 즉시 행동,OnAttack,0.3,0,Spirit,1,Special,Flat,0,0,Attack,None,0,0,Attack,Add,0,FALSE,ImmediateAction,0,0,FALSE,FALSE,-1,None
-SKILL_018,하늘의 운명,신령 속도 영구 +3,OnAttack,1,0,Spirit,1,ChangeStat,Flat,0,0,Attack,None,0,0,Speed,Add,3,TRUE,None,0,0,FALSE,FALSE,-1,None
-SKILL_019,시간 도약,신령 속도 2배/0.5배 반복,OnAttack,1,0,Spirit,1,Special,Flat,0,0,Attack,None,0,0,Speed,Add,0,FALSE,SpeedToggle,0,2.0,FALSE,FALSE,-1,None
-SKILL_020,피의 수도승,자신 공격력 -2 아군 공격력 2배,OnAttack,1,0,Self,1,ChangeStat,Flat,0,0,Attack,None,0,0,Attack,Add,-2,FALSE,None,0,0,TRUE,FALSE,-1,None
-SKILL_021,성벽의 수도승,자신 체력 -2 아군 체력 2배,OnAttack,1,0,Self,1,ChangeStat,Flat,0,0,Attack,None,0,0,Health,Add,-2,FALSE,None,0,0,TRUE,FALSE,-1,None
-SKILL_022,분노의 사제,30% 확률 아군 체력 2배,OnAllyAttack,0.3,0,AllAllies,99,ChangeStat,Flat,0,0,Attack,None,0,0,Health,Multiply,2.0,FALSE,None,0,0,FALSE,FALSE,-1,None
-SKILL_023,수호의 사제,30% 확률 아군 체력 2배,OnAllyAttack,0.3,0,AllAllies,99,ChangeStat,Flat,0,0,Attack,None,0,0,Health,Multiply,2.0,FALSE,None,0,0,FALSE,FALSE,-1,None
-SKILL_024,수호의 신관,사망시 아군 체력 2배,OnDeath,1,0,AllAllies,99,ChangeStat,Flat,0,0,Attack,None,0,0,Health,Multiply,2.0,FALSE,None,0,0,FALSE,FALSE,-1,None
-SKILL_026,순풍의 무녀,40% 신령 재행동 공격력 30% 감소,OnAllyAttack,0.4,0,Spirit,1,Special,Flat,0,0,Attack,None,0,0,Attack,Multiply,0.7,FALSE,ImmediateAction,0,0,FALSE,FALSE,-1,None
-SKILL_027,냉기의 성직자,50% 확률 앞 적 빙결,OnAllyAttack,0.5,0,FrontEnemy,1,AddBuff,Flat,0,0,Attack,Freeze,2,1,Attack,Add,0,FALSE,None,0,0,FALSE,FALSE,-1,None
-SKILL_028,열기의 성직자,50% 확률 앞 적 화상,OnAllyAttack,0.5,0,FrontEnemy,1,AddBuff,Flat,0,0,Attack,Burn,3,1,Attack,Add,0,FALSE,None,0,0,FALSE,FALSE,-1,None
-SKILL_029,전류의 성직자,50% 확률 앞 적 번개,OnAllyAttack,0.5,0,FrontEnemy,1,AddBuff,Flat,0,0,Attack,Lightning,-1,1,Attack,Add,0,FALSE,None,0,0,FALSE,FALSE,-1,None
-SKILL_030,영겁의 사제,사망시 영혼 3개에 스탯 분배,OnDeath,1,0,Self,1,Summon,Flat,0,0,Attack,Soul,-1,1,Attack,Add,0,FALSE,None,3,0,FALSE,FALSE,-1,None
+skillID,skillName,description,skillType,targetType,priority,activationChance,effectType1,baseValue1,scalingValue1,multiplier1,damageAmount1,healAmount1,buffType1,buffDuration1,buffStack1,statType1,statAmount1,targetCount1
+SKILL_001,기본 공격,적에게 기본 공격,OnAttack,FrontEnemy,0,1,Damage,1,1,1,10,5,None,2,1,Attack,5,1
+SKILL_002,광전사 추가공격,공격력 비례 앞 2명 추가공격,OnAttack,FrontEnemy,35,1,Damage,1,1,1,15,5,None,2,1,Attack,10,2
+SKILL_003,빙결술사 오라,아군 행동시 앞 적에게 빙결,OnAttack,FrontEnemy,-5,1,Buff,1,1,1,5,5,Freeze,2,1,Attack,5,1
+SKILL_004,화염술사 오라,아군 행동시 앞 적에게 화상,OnAttack,FrontEnemy,-5,1,Buff,1,1,1,5,5,Burn,3,1,Attack,5,1
+SKILL_005,번개술사 오라,아군 행동시 앞 적에게 번개,OnAttack,FrontEnemy,-5,1,Buff,1,1,1,5,5,Lightning,99,1,Attack,5,1
+SKILL_006,영혼 소환,아군 사망시 영혼으로 부활,OnDeath,Self,50,1,CloneAsGhost,1,1,1,5,5,Soul,99,1,Attack,5,1
+SKILL_007,도박사 랜덤 공격,랜덤 적에게 1-3 데미지,OnAttack,Random,10,1,Damage,1,3,1,2,5,None,2,1,Attack,5,1
+SKILL_008,영혼 복제,체력 낮은 아군을 영혼으로 복사,OnAttack,SingleAlly,40,1,CloneAsGhost,1,2,1,5,5,Soul,99,1,Attack,5,2
+SKILL_009,시간 정지,모든 유닛 행동 불가,OnAttack,AllEnemies,60,1,Buff,1,2,1,5,5,Stun,2,1,Attack,5,99
+SKILL_010,시간 균열,행동 순서 무작위 재배열,OnAttack,Self,55,0.3,ShuffleSpeed,1,1,1,5,5,None,2,1,Speed,5,1
+SKILL_011,시계태엽 행동,신령 즉시 행동,OnAttack,Self,45,0.3,ResetGauge,1,1,1,5,5,None,2,1,Speed,5,1
+SKILL_012,시간 변주,신령 속도 상승,OnAttack,Self,-10,1,ChangeStat,1,1,1,5,5,None,2,1,Speed,5,1
+SKILL_013,시승 토글,신령 속도 2배/0.5배 반복,OnAttack,Self,1,1,Buff,1,1,2,5,5,SpeedToggle,99,1,Speed,5,1
+SKILL_014,운명의 연타,확률적 추가 공격,OnAttack,FrontEnemy,30,0.4,Damage,1,1,1,10,5,None,2,1,Attack,5,1
+SKILL_015,피의 수도승,자신 공격력 감소 아군 증가,OnAttack,AllAllies,-15,1,ChangeStat,2,1,2,5,5,None,2,1,Attack,-2,1
+SKILL_016,성벽의 수도승,자신 체력 감소 아군 증가,OnAttack,AllAllies,-15,1,ChangeStat,2,1,2,5,5,None,2,1,Health,-2,1
+SKILL_017,수호의 신관 사망,사망시 아군 체력 증가,OnDeath,AllAllies,-20,1,ChangeStat,1,1,2,5,5,None,2,1,Health,10,99
+SKILL_018,빙결의 요정,모든 적에게 빙결,OnAttack,AllEnemies,-3,1,Buff,1,1,1,5,5,Freeze,2,1,Attack,5,99
+SKILL_019,화염의 요정,모든 적에게 화상,OnAttack,AllEnemies,-3,1,Buff,1,1,1,5,5,Burn,3,1,Attack,5,99
+SKILL_020,번개의 요정,모든 적에게 번개,OnAttack,AllEnemies,-3,1,Buff,1,1,1,5,5,Lightning,99,1,Attack,5,99
+SKILL_021,심판의 전도자,랜덤 적에게 번개 추가공격,OnAttack,Random,32,1,Damage,1,1,1,12,5,Lightning,99,1,Attack,5,2
+SKILL_022,폭뢰의 주교,기절 적 추가공격,OnAttack,SingleEnemy,33,1,Damage,1,1,2,15,5,None,2,1,Attack,10,1
+SKILL_023,죽음의 목자,낮은 체력 아군 영혼 복사,OnAttack,SingleAlly,42,1,CloneAsGhost,1,2,1,5,5,Soul,99,1,Attack,5,2
+SKILL_024,영겁의 사제,사망시 영혼에 스탯 분배,OnDeath,Self,52,1,CloneAsGhost,1,3,1,5,5,Soul,99,1,Attack,5,3

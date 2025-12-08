@@ -1,12 +1,15 @@
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
+using System.Collections;
+using TMPro;
 
 public class GameUIManager : MonoBehaviour
 {
     [Header("로비 UI")]
     public GameObject lobbyPanel;
     public Button startMatchButton;
+    public TextMeshProUGUI startMatchButtonText;
     public Text playerGoldText;
     public Text playerHealthText;
     public Text playerRoundText;
@@ -15,23 +18,13 @@ public class GameUIManager : MonoBehaviour
     public ShopVisualManager shopVisualManager; // TODO: 밑에들 싹 다 지우기.
     public GameObject shopPanel;
     public GameObject shopWorld;
-    //public Transform shopCardContainer;
-    //public GameObject cardPrefab;
     public Button refreshShopButton;
     public Button startBattleButton;
     public Text shopGoldText;
 
-    //[Header("덱 편성 UI")]
-    //public Transform formationContainer;
-    //public GameObject formationSlotPrefab;
-    //public Text formationInfoText;
-
     [Header("전투 UI")]
     public GameObject battlePanel;
     public GameObject battleWorld;
-    //public Transform playerBattleContainer;
-    //public Transform enemyBattleContainer;
-    //public GameObject battleUnitPrefab;
     public Text battleLogText;
     public ScrollRect battleLogScrollRect;
 
@@ -40,23 +33,23 @@ public class GameUIManager : MonoBehaviour
     public Text resultText;
     public Button nextRoundButton;
     public Button returnToLobbyButton;
+    
+    [Header("그래픽 배경")]
+    public GameObject LobbyGraphic;
+    public GameObject BattleGraphic;
 
     // 매니저 참조
     private BackendGameManager gameManager;
     private ShopSystem shopSystem;
-    //private BattleSystem battleSystem;
-
-    // 현재 표시된 카드 UI들
-    //private List<GameObject> currentShopCards = new List<GameObject>();
-    //private List<GameObject> currentFormationSlots = new List<GameObject>();
-    //private List<GameObject> currentBattleUnits = new List<GameObject>();
+    
+    // 매칭 타이머 코루틴
+    private Coroutine matchingTimerCoroutine;
 
     void Start()
     {
-        // 매니저 참조
+        // 매니저 참조 (나중에 최적화)
         gameManager = BackendGameManager.Instance;
         shopSystem = GetComponent<ShopSystem>();
-        //battleSystem = GetComponent<BattleSystem>();
 
         // 버튼 이벤트 연결
         startMatchButton.onClick.AddListener(OnStartMatchClicked);
@@ -69,13 +62,15 @@ public class GameUIManager : MonoBehaviour
         if (gameManager != null)
         {
             gameManager.OnMatchFound += OnMatchFound;
-            gameManager.OnShopPhaseStart += OnShopPhaseStart;
-            gameManager.OnBattleStart += ShowBattle;
+            gameManager.OnShopPhaseStart += OnShopPhaseStartWithFade;
+            gameManager.OnBattleStart += OnBattleStartWithFade;
             gameManager.OnBattleEnd += OnBattleEnd;
         }
 
         // 초기 화면 설정
         ShowLobby();
+        
+        if (startMatchButtonText != null) startMatchButtonText.text = "<bounce>전투</bounce>";
     }
 
     void OnDestroy()
@@ -91,7 +86,7 @@ public class GameUIManager : MonoBehaviour
     void Update()
     {
         // 실시간 정보 업데이트
-        UpdatePlayerInfo();
+        UpdatePlayerInfo(); // 나중에 무조건 최적화 필요.
     }
 
     // ============================================
@@ -119,10 +114,7 @@ public class GameUIManager : MonoBehaviour
         shopWorld.SetActive(true);
         battleWorld.SetActive(false);
         
-        //shopVisualManager?.RefreshShop();
-
-        //UpdateShopUI();
-        //UpdateFormationUI();
+        AnimManager.Instance.PlayShopIntro(); // 여기서 관리하는 게 맞을까?
     }
 
     private void ShowBattle()
@@ -134,9 +126,6 @@ public class GameUIManager : MonoBehaviour
         
         battleWorld.SetActive(true);
         shopWorld.SetActive(false);
-
-        //UpdateBattleUI();
-        //battleVisualManager.UpdateAllCharacters();
     }
 
     private void ShowResult(BattleResult result)
@@ -172,9 +161,57 @@ public class GameUIManager : MonoBehaviour
 
     private void OnStartMatchClicked()
     {
-        Debug.Log("매칭 시작!");
-        startMatchButton.interactable = false;
-        gameManager.StartMatchmaking();
+        // 매칭 중이면 취소, 아니면 시작
+        if (gameManager.isMatching)
+        {
+            // [취소 로직]
+            Debug.Log("매칭 취소 요청");
+            gameManager.CancelMatchmaking(); // 매니저에 취소 함수 필요 (혹은 BackendMatchManager 호출)
+            
+            // UI 원복
+            StopMatchingUI();
+        }
+        else
+        {
+            // [시작 로직]
+            Debug.Log("매칭 시작!");
+            gameManager.StartMatchmaking();
+            
+            // UI 변경 (취소 버튼으로)
+            if (startMatchButtonText != null) startMatchButtonText.text = "<bounce>취소</bounce>";
+            
+            // 팝업 열기 및 타이머 시작
+            AnimManager.Instance.OpenPopup("게임 찾는 중...");
+            if (matchingTimerCoroutine != null) StopCoroutine(matchingTimerCoroutine);
+            matchingTimerCoroutine = StartCoroutine(MatchingTimerRoutine());
+        }
+    }
+    
+    private IEnumerator MatchingTimerRoutine()
+    {
+        float timer = 0f;
+        while (true)
+        {
+            timer += Time.deltaTime;
+            // 텍스트 업데이트 (소수점 버림, 노란색 강조)
+            string timeStr = $"{(int)timer}";
+            string msg = $"게임 찾는 중 <color=yellow>{timeStr}초</color>";
+            
+            // TODO: AnimManager에 UpdatePopupText 함수를 추가 나중에
+            if (AnimManager.Instance.popupText != null)
+            {
+                AnimManager.Instance.popupText.text = msg;
+            }
+            
+            yield return null;
+        }
+    }
+
+    private void StopMatchingUI()
+    {
+        if (matchingTimerCoroutine != null) StopCoroutine(matchingTimerCoroutine);
+        AnimManager.Instance.ClosePopup();
+        if (startMatchButtonText != null) startMatchButtonText.text = "<bounce>전투</bounce>";
     }
 
     private void OnMatchFound(bool success)
@@ -182,13 +219,66 @@ public class GameUIManager : MonoBehaviour
         if (success)
         {
             Debug.Log("매칭 성공!");
+            
+            // 1. 타이머 중지 및 텍스트 변경
+            if (matchingTimerCoroutine != null) StopCoroutine(matchingTimerCoroutine);
+            if (AnimManager.Instance.popupText != null)
+            {
+                AnimManager.Instance.popupText.text = "<color=green>매칭 완료!</color>";
+            }
+            
             gameManager.StartShopPhase();
         }
         else
         {
             Debug.Log("매칭 실패");
-            startMatchButton.interactable = true;
+            StopMatchingUI(); // 실패 시 UI 초기화
         }
+    }
+    
+    private IEnumerator MatchFoundSequence()
+    {
+        // "매칭 완료!" 메시지를 1초간 보여줌
+        yield return new WaitForSeconds(1f);
+        
+        // 팝업 닫기
+        AnimManager.Instance.ClosePopup();
+        
+        if (startMatchButtonText != null) startMatchButtonText.text = "<bounce>전투</bounce>";
+    }
+    
+    // 상점 단계 시작 시 페이드 효과 적용
+    private void OnShopPhaseStartWithFade()
+    {
+        // 팝업이 켜져있다면 닫기 (매칭 성공 직후 상황)
+        if(AnimManager.Instance.popupPanel.gameObject.activeSelf)
+            AnimManager.Instance.ClosePopup();
+
+        AnimManager.Instance.FadeInOut(0.5f, 0.2f, 
+            () => {
+                if (LobbyGraphic.activeSelf)
+                {
+                    LobbyGraphic.SetActive(false);
+                    BattleGraphic.SetActive(true);
+                }
+                // 페이드가 완전히 어두워졌을 때(Middle) 화면 전환
+                ShowShop();
+            }, 
+            null // 완료 시 할 일 없음
+        );
+    }
+
+    // 배틀 단계 시작 시 페이드 효과 적용
+    private void OnBattleStartWithFade()
+    {
+        AnimManager.Instance.FadeInOut(0.5f, 0.2f, 
+            () => {
+                // 게임 시작 시, 배틀 배경으로 전환
+                // 페이드가 완전히 어두워졌을 때(Middle) 화면 전환
+                ShowBattle();
+            }, 
+            null
+        );
     }
 
     // ============================================

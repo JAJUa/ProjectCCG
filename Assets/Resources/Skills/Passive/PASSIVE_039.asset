@@ -9,31 +9,37 @@ MonoBehaviour:
   m_GameObject: {fileID: 0}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 0}
+  m_Script: {fileID: 11500000, guid: 718402d6d36f1254284563702b0bbb3e, type: 3}
   m_Name: PASSIVE_039
-  m_EditorClassIdentifier: Assembly-CSharp::PassiveSkillDataSO
-  skillID: PASSIVE_039
-  skillName: "\uD63C\uB839 \uD761\uC218"
+  m_EditorClassIdentifier: 
+  passiveID: PASSIVE_039
+  passiveName: "\uD63C\uB839 \uC778\uB3C4\uC790"
   description: "\uC601\uD63C \uC0AC\uB9DD\uC2DC \uC2A4\uD0EF \uD569\uC0B0"
-  skillIcon: {fileID: 0}
   triggerType: 10
+  priority: 15
+  conditions:
+  - conditionType: 5
+    threshold: 50
+    count: 1
+    requiredBuff: 9
+    requiredElement: 0
+  activationChance: 1
+  targetType: 0
   effects:
-  - effectType: 0
+  - effectType: 4
+    baseValue: 1
+    scalingValue: 1
+    multiplier: 1
+    damageAmount: 5
+    healAmount: 5
+    buffType: 0
+    buffDuration: 2
+    buffStack: 1
     statType: 0
-    modifierType: 0
-    boostValue: 0
-    requiresCondition: 0
-    condition:
-      conditionType: 0
-      comparison: 2
-      value: 0
-      requiredBuff: 0
-      requiredElement: 0
-      minAlliesAlive: 0
-      maxAlliesAlive: 99
-    specialEffect: 15
-    specialValue: 0
-    grantElement: 0
-    targetPosition: -1
-    affectAllAllies: 0
-  conditions: []
+    statAmount: 5
+    targetCount: 1
+    affectsSelf: 0
+  isStackable: 0
+  maxStack: 1
+  effectPrefab: {fileID: 0}
+  effectSound: {fileID: 0}

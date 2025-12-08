@@ -1,0 +1,11 @@
+fromType,toType,bonusAttack,bonusHealth,bonusSpeed,description,conditionType1,statType1,statThreshold1,requiredElement1,requiredCount1,goldAmount1,refreshCount1,soulCount1
+Swordsman,BerserkerSwordsman,10,5,2,공격력 20 이상시 광전사로 진화,StatThreshold,Attack,20,None,3,30,1,2
+Swordsman,GuardianSwordsman,5,15,1,체력 30 이상시 수호자로 진화,StatThreshold,Health,30,None,3,30,1,2
+Swordsman,WindSwordsman,5,5,10,속도 15 이상시 질풍검사로 진화,StatThreshold,Speed,15,None,3,30,1,2
+Mage,IceMage,8,10,5,얼음 속성 3명 이상시 빙결술사로 진화,AttributeCount,Attack,20,Ice,3,30,1,2
+Mage,FireMage,8,10,5,화염 속성 3명 이상시 화염술사로 진화,AttributeCount,Attack,20,Fire,3,30,1,2
+Mage,LightningMage,8,10,5,번개 속성 3명 이상시 번개술사로 진화,AttributeCount,Attack,20,Lightning,3,30,1,2
+Researcher,Alchemist,7,12,6,편성 6명 완료시 연금술사로 진화,FormationFull,Attack,20,None,3,30,1,2
+Researcher,Spiritist,7,12,6,영혼 2명 생성시 영혼술사로 진화,SoulCreated,Attack,20,None,3,30,1,2
+Negotiator,Clockmaker,6,10,8,새로고침 1회시 시계상으로 진화,RefreshCount,Attack,20,None,3,30,1,2
+Negotiator,Gambler,8,8,7,골드 30개 보유시 도박사로 진화,GoldAmount,Attack,20,None,3,30,1,2

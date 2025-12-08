@@ -3,20 +3,24 @@ using UnityEngine;
 using UnityEditor;
 using System.IO;
 using System.Collections.Generic;
-using System.Linq;
 
 /// <summary>
-/// CSV를 통해 CharacterDataSO를 생성하는 에디터 도구
+/// CSV를 통해 CharacterDataSO, SkillDataSO, PassiveSkillDataSO, EvolutionDataSO를 생성하는 에디터 도구
 /// </summary>
 public class CSVCharacterImporter : EditorWindow
 {
     private TextAsset characterCSV;
     private TextAsset skillCSV;
     private TextAsset passiveSkillCSV;
+    private TextAsset evolutionCSV;
     
-    private string outputPath = "Assets/Resources/Characters/";
+    private string characterOutputPath = "Assets/Resources/Characters/";
+    private string spiritOutputPath = "Assets/Resources/Characters/Spirits/";
+    private string evolutionOutputPath = "Assets/Resources/Characters/Spirits/Evolution/";
+    private string followerOutputPath = "Assets/Resources/Characters/Followers/";
     private string skillOutputPath = "Assets/Resources/Skills/";
     private string passiveSkillOutputPath = "Assets/Resources/Skills/Passive/";
+    private string evolutionDataOutputPath = "Assets/Resources/Evolutions/";
 
     [MenuItem("Tools/CSV Character Importer")]
     public static void ShowWindow()
@@ -24,150 +28,251 @@ public class CSVCharacterImporter : EditorWindow
         GetWindow<CSVCharacterImporter>("CSV Character Importer");
     }
 
+    private void OnEnable()
+    {
+        // Resources/CSV/ 폴더에서 자동으로 CSV 파일 로드
+        AutoLoadCSVFiles();
+    }
+
+    private void AutoLoadCSVFiles()
+    {
+        characterCSV = Resources.Load<TextAsset>("CSV/Characters");
+        skillCSV = Resources.Load<TextAsset>("CSV/Skills");
+        passiveSkillCSV = Resources.Load<TextAsset>("CSV/PassiveSkills");
+        evolutionCSV = Resources.Load<TextAsset>("CSV/Evolution");
+        
+        if (characterCSV != null) Debug.Log("✅ Characters.csv 자동 로드 완료");
+        if (skillCSV != null) Debug.Log("✅ Skills.csv 자동 로드 완료");
+        if (passiveSkillCSV != null) Debug.Log("✅ PassiveSkills.csv 자동 로드 완료");
+        if (evolutionCSV != null) Debug.Log("✅ Evolution.csv 자동 로드 완료");
+    }
+
     private void OnGUI()
     {
         GUILayout.Label("CSV Character Importer", EditorStyles.boldLabel);
         
         EditorGUILayout.Space();
-        
-        characterCSV = (TextAsset)EditorGUILayout.ObjectField("Character CSV", characterCSV, typeof(TextAsset), false);
-        skillCSV = (TextAsset)EditorGUILayout.ObjectField("Skill CSV", skillCSV, typeof(TextAsset), false);
-        passiveSkillCSV = (TextAsset)EditorGUILayout.ObjectField("Passive Skill CSV", passiveSkillCSV, typeof(TextAsset), false);
-        
+        EditorGUILayout.HelpBox("CSV 파일은 Resources/CSV/ 폴더에서 자동으로 로드됩니다.", MessageType.Info);
         EditorGUILayout.Space();
         
-        outputPath = EditorGUILayout.TextField("Character Output Path", outputPath);
-        skillOutputPath = EditorGUILayout.TextField("Skill Output Path", skillOutputPath);
-        passiveSkillOutputPath = EditorGUILayout.TextField("Passive Skill Output Path", passiveSkillOutputPath);
+        // CSV 파일 표시 (읽기 전용)
+        GUI.enabled = false;
+        characterCSV = (TextAsset)EditorGUILayout.ObjectField("Characters.csv", characterCSV, typeof(TextAsset), false);
+        skillCSV = (TextAsset)EditorGUILayout.ObjectField("Skills.csv", skillCSV, typeof(TextAsset), false);
+        passiveSkillCSV = (TextAsset)EditorGUILayout.ObjectField("PassiveSkills.csv", passiveSkillCSV, typeof(TextAsset), false);
+        evolutionCSV = (TextAsset)EditorGUILayout.ObjectField("Evolution.csv", evolutionCSV, typeof(TextAsset), false);
+        GUI.enabled = true;
         
-        EditorGUILayout.Space();
+        EditorGUILayout.Space(10);
         
-        if (GUILayout.Button("Import Skills"))
+        // 임포트 버튼들
+        if (GUILayout.Button("1. Import Skills", GUILayout.Height(30)))
         {
             if (skillCSV != null)
                 ImportSkills();
             else
-                Debug.LogError("Skill CSV가 없습니다!");
+                Debug.LogError("❌ Skills.csv가 없습니다! Resources/CSV/ 폴더를 확인하세요.");
         }
         
-        if (GUILayout.Button("Import Passive Skills"))
+        if (GUILayout.Button("2. Import Passive Skills", GUILayout.Height(30)))
         {
             if (passiveSkillCSV != null)
                 ImportPassiveSkills();
             else
-                Debug.LogError("Passive Skill CSV가 없습니다!");
+                Debug.LogError("❌ PassiveSkills.csv가 없습니다!");
         }
         
-        if (GUILayout.Button("Import Characters"))
+        if (GUILayout.Button("3. Import Evolution Data", GUILayout.Height(30)))
+        {
+            if (evolutionCSV != null)
+                ImportEvolutions();
+            else
+                Debug.LogError("❌ Evolution.csv가 없습니다!");
+        }
+        
+        if (GUILayout.Button("4. Import Characters", GUILayout.Height(30)))
         {
             if (characterCSV != null)
                 ImportCharacters();
             else
-                Debug.LogError("Character CSV가 없습니다!");
+                Debug.LogError("❌ Characters.csv가 없습니다!");
         }
         
-        EditorGUILayout.Space();
+        EditorGUILayout.Space(10);
         
-        if (GUILayout.Button("Import All"))
+        if (GUILayout.Button("🚀 Import All (전체 임포트)", GUILayout.Height(40)))
         {
-            if (skillCSV != null && passiveSkillCSV != null && characterCSV != null)
+            if (skillCSV != null && passiveSkillCSV != null && evolutionCSV != null && characterCSV != null)
             {
                 ImportSkills();
                 ImportPassiveSkills();
+                ImportEvolutions();
                 ImportCharacters();
+                Debug.Log("✅ 전체 임포트 완료!");
             }
             else
             {
-                Debug.LogError("모든 CSV 파일을 설정해주세요!");
+                Debug.LogError("❌ 일부 CSV 파일이 없습니다!");
             }
         }
+        
+        EditorGUILayout.Space(10);
+        EditorGUILayout.HelpBox("순서: Skills → Passive Skills → Evolution → Characters", MessageType.Warning);
     }
 
+    // ============================================
+    // 스킬 임포트
+    // ============================================
+    
     private void ImportSkills()
     {
         if (!Directory.Exists(skillOutputPath))
             Directory.CreateDirectory(skillOutputPath);
 
         string[] lines = skillCSV.text.Split('\n');
+        int successCount = 0;
         
         for (int i = 1; i < lines.Length; i++)
         {
             if (string.IsNullOrWhiteSpace(lines[i])) continue;
             
             string[] data = ParseCSVLine(lines[i]);
-            if (data.Length < 5) continue;
+            if (data.Length < 7) continue;
 
             SkillDataSO skill = CreateInstance<SkillDataSO>();
             
             skill.skillID = data[0].Trim();
             skill.skillName = data[1].Trim();
             skill.description = data[2].Trim();
-            skill.triggerType = ParseEnum<SkillTriggerType>(data[3]);
-            skill.triggerChance = SafeParseFloat(data[4], 1f);
+            skill.skillType = ParseEnum<SkillType>(data[3]);
+            skill.targetType = ParseEnum<SkillTargetType>(data[4]);
+            skill.priority = SafeParseInt(data[5], 0);
+            skill.activationChance = SafeParseFloat(data[6], 1f);
             
-            if (data.Length > 5) skill.cooldown = SafeParseInt(data[5], 0);
-            if (data.Length > 6) skill.targetType = ParseEnum<SkillTargetType>(data[6]);
-            if (data.Length > 7) skill.maxTargets = SafeParseInt(data[7], 1);
-            
-            // 스킬 효과 파싱 (8번 인덱스부터)
-            if (data.Length > 8)
+            // 스킬 효과 파싱 (7번 인덱스부터)
+            if (data.Length > 7)
             {
-                skill.effects = ParseSkillEffects(data, 8);
+                skill.effects = ParseSkillEffects(data, 7);
             }
 
             string path = $"{skillOutputPath}{skill.skillID}.asset";
             AssetDatabase.CreateAsset(skill, path);
-            Debug.Log($"스킬 생성: {skill.skillName} ({skill.effects.Count}개 효과)");
+            successCount++;
         }
         
         AssetDatabase.SaveAssets();
         AssetDatabase.Refresh();
-        Debug.Log($"스킬 임포트 완료! 총 {lines.Length - 1}개");
+        Debug.Log($"✅ 스킬 임포트 완료! ({successCount}개)");
     }
 
+    // ============================================
+    // 패시브 스킬 임포트
+    // ============================================
+    
     private void ImportPassiveSkills()
     {
         if (!Directory.Exists(passiveSkillOutputPath))
             Directory.CreateDirectory(passiveSkillOutputPath);
 
         string[] lines = passiveSkillCSV.text.Split('\n');
+        int successCount = 0;
         
         for (int i = 1; i < lines.Length; i++)
         {
             if (string.IsNullOrWhiteSpace(lines[i])) continue;
             
             string[] data = ParseCSVLine(lines[i]);
-            if (data.Length < 4) continue;
+            if (data.Length < 7) continue;
 
             PassiveSkillDataSO passive = CreateInstance<PassiveSkillDataSO>();
             
-            passive.skillID = data[0].Trim();
-            passive.skillName = data[1].Trim();
+            passive.passiveID = data[0].Trim();
+            passive.passiveName = data[1].Trim();
             passive.description = data[2].Trim();
             passive.triggerType = ParseEnum<PassiveTriggerType>(data[3]);
+            passive.priority = SafeParseInt(data[4], 0);
+            passive.targetType = ParseEnum<SkillTargetType>(data[5]);
+            passive.activationChance = SafeParseFloat(data[6], 1f);
             
-            // 패시브 효과 파싱 (4번 인덱스부터)
-            if (data.Length > 4)
+            // 조건 파싱 (7번 인덱스부터 5개 필드)
+            if (data.Length > 11)
             {
-                passive.effects = ParsePassiveEffects(data, 4);
+                passive.conditions = ParsePassiveConditions(data, 7);
+            }
+            
+            // 효과 파싱 (12번 인덱스부터)
+            if (data.Length > 12)
+            {
+                passive.effects = ParseSkillEffects(data, 12);
             }
 
-            string path = $"{passiveSkillOutputPath}{passive.skillID}.asset";
+            string path = $"{passiveSkillOutputPath}{passive.passiveID}.asset";
             AssetDatabase.CreateAsset(passive, path);
-            Debug.Log($"패시브 스킬 생성: {passive.skillName} ({passive.effects.Count}개 효과)");
+            successCount++;
         }
         
         AssetDatabase.SaveAssets();
         AssetDatabase.Refresh();
-        Debug.Log($"패시브 스킬 임포트 완료! 총 {lines.Length - 1}개");
+        Debug.Log($"✅ 패시브 스킬 임포트 완료! ({successCount}개)");
     }
 
+    // ============================================
+    // 진화 데이터 임포트
+    // ============================================
+    
+    private void ImportEvolutions()
+    {
+        if (!Directory.Exists(evolutionDataOutputPath))
+            Directory.CreateDirectory(evolutionDataOutputPath);
+
+        string[] lines = evolutionCSV.text.Split('\n');
+        int successCount = 0;
+        
+        for (int i = 1; i < lines.Length; i++)
+        {
+            if (string.IsNullOrWhiteSpace(lines[i])) continue;
+            
+            string[] data = ParseCSVLine(lines[i]);
+            if (data.Length < 7) continue;
+
+            EvolutionDataSO evolution = CreateInstance<EvolutionDataSO>();
+            
+            evolution.fromType = ParseEnum<EvolutionType>(data[0]);
+            evolution.toType = ParseEnum<EvolutionType>(data[1]);
+            evolution.bonusAttack = SafeParseInt(data[2], 0);
+            evolution.bonusHealth = SafeParseInt(data[3], 0);
+            evolution.bonusSpeed = SafeParseInt(data[4], 0);
+            evolution.description = data[5].Trim();
+            
+            // 진화 조건 파싱 (6번 인덱스부터)
+            if (data.Length > 6)
+            {
+                evolution.conditions = ParseEvolutionConditions(data, 6);
+            }
+
+            string path = $"{evolutionDataOutputPath}Evolution_{evolution.fromType}_to_{evolution.toType}.asset";
+            AssetDatabase.CreateAsset(evolution, path);
+            successCount++;
+        }
+        
+        AssetDatabase.SaveAssets();
+        AssetDatabase.Refresh();
+        Debug.Log($"✅ 진화 데이터 임포트 완료! ({successCount}개)");
+    }
+
+    // ============================================
+    // 캐릭터 임포트
+    // ============================================
+    
     private void ImportCharacters()
     {
-        if (!Directory.Exists(outputPath))
-            Directory.CreateDirectory(outputPath);
+        // 필요한 폴더 생성
+        if (!Directory.Exists(spiritOutputPath)) Directory.CreateDirectory(spiritOutputPath);
+        if (!Directory.Exists(evolutionOutputPath)) Directory.CreateDirectory(evolutionOutputPath);
+        if (!Directory.Exists(followerOutputPath)) Directory.CreateDirectory(followerOutputPath);
 
         string[] lines = characterCSV.text.Split('\n');
+        int successCount = 0;
         
         for (int i = 1; i < lines.Length; i++)
         {
@@ -182,23 +287,16 @@ public class CSVCharacterImporter : EditorWindow
             character.characterName = data[1].Trim();
             character.characterType = ParseEnum<CharacterType>(data[2]);
             character.evolutionType = ParseEnum<EvolutionType>(data[3]);
+            character.buyCost = SafeParseInt(data[4], 3);
+            character.baseAttack = SafeParseInt(data[5], 10);
+            character.baseHealth = SafeParseInt(data[6], 15);
+            character.baseSpeed = SafeParseInt(data[7], 8);
+            character.skillDescription = data[8].Trim();
             
-            if (data.Length > 4) character.buyCost = SafeParseInt(data[4], 3);
-            if (data.Length > 5) character.baseAttack = SafeParseInt(data[5], 10);
-            if (data.Length > 6) character.baseHealth = SafeParseInt(data[6], 15);
-            if (data.Length > 7) character.baseSpeed = SafeParseInt(data[7], 8);
-            if (data.Length > 8) character.skillDescription = data[8].Trim();
-            
-            // 진화 조건 (9-12)
-            if (data.Length > 9) character.evolutionRequirements.attackThreshold = SafeParseInt(data[9], 0);
-            if (data.Length > 10) character.evolutionRequirements.healthThreshold = SafeParseInt(data[10], 0);
-            if (data.Length > 11) character.evolutionRequirements.speedThreshold = SafeParseInt(data[11], 0);
-            if (data.Length > 12) character.evolutionRequirements.requiredAttributeCount = SafeParseInt(data[12], 0);
-            
-            // 속성 (13)
-            if (data.Length > 13 && !string.IsNullOrWhiteSpace(data[13]))
+            // 속성 (9)
+            if (data.Length > 9 && !string.IsNullOrWhiteSpace(data[9]))
             {
-                string[] elements = data[13].Split('|');
+                string[] elements = data[9].Split('|');
                 foreach (var elem in elements)
                 {
                     if (!string.IsNullOrWhiteSpace(elem))
@@ -206,10 +304,10 @@ public class CSVCharacterImporter : EditorWindow
                 }
             }
             
-            // 스킬 ID 목록 (14)
-            if (data.Length > 14 && !string.IsNullOrWhiteSpace(data[14]))
+            // 스킬 ID 목록 (10)
+            if (data.Length > 10 && !string.IsNullOrWhiteSpace(data[10]))
             {
-                string[] skillIDs = data[14].Split('|');
+                string[] skillIDs = data[10].Split('|');
                 foreach (var skillID in skillIDs)
                 {
                     if (string.IsNullOrWhiteSpace(skillID)) continue;
@@ -219,10 +317,10 @@ public class CSVCharacterImporter : EditorWindow
                 }
             }
             
-            // 패시브 스킬 ID 목록 (15)
-            if (data.Length > 15 && !string.IsNullOrWhiteSpace(data[15]))
+            // 패시브 스킬 ID 목록 (11)
+            if (data.Length > 11 && !string.IsNullOrWhiteSpace(data[11]))
             {
-                string[] passiveIDs = data[15].Split('|');
+                string[] passiveIDs = data[11].Split('|');
                 foreach (var passiveID in passiveIDs)
                 {
                     if (string.IsNullOrWhiteSpace(passiveID)) continue;
@@ -232,16 +330,149 @@ public class CSVCharacterImporter : EditorWindow
                 }
             }
 
-            string path = $"{outputPath}Character_{character.characterID}.asset";
+            // 캐릭터 타입과 진화 타입에 따라 경로 결정
+            string path = GetCharacterOutputPath(character);
             AssetDatabase.CreateAsset(character, path);
-            Debug.Log($"캐릭터 생성: {path}");
+            successCount++;
         }
         
         AssetDatabase.SaveAssets();
         AssetDatabase.Refresh();
-        Debug.Log("캐릭터 임포트 완료!");
+        Debug.Log($"✅ 캐릭터 임포트 완료! ({successCount}개)");
     }
 
+    // ============================================
+    // 파싱 헬퍼 함수들
+    // ============================================
+    
+    private List<SkillEffect> ParseSkillEffects(string[] data, int startIndex)
+    {
+        List<SkillEffect> effects = new List<SkillEffect>();
+        
+        // 효과당 12개 필드
+        int fieldsPerEffect = 12;
+        
+        for (int i = startIndex; i < data.Length; i += fieldsPerEffect)
+        {
+            if (i >= data.Length || string.IsNullOrWhiteSpace(data[i])) break;
+            if (i + fieldsPerEffect - 1 >= data.Length) break;
+            
+            SkillEffect effect = new SkillEffect
+            {
+                effectType = ParseEnum<SkillEffectType>(data[i]),
+                baseValue = SafeParseInt(data[i + 1], 1),
+                scalingValue = SafeParseInt(data[i + 2], 1),
+                multiplier = SafeParseFloat(data[i + 3], 1f),
+                damageAmount = SafeParseInt(data[i + 4], 5),
+                healAmount = SafeParseInt(data[i + 5], 5),
+                buffType = ParseEnum<BuffType>(data[i + 6]),
+                buffDuration = SafeParseInt(data[i + 7], 2),
+                buffStack = SafeParseInt(data[i + 8], 1),
+                statType = ParseEnum<StatType>(data[i + 9]),
+                statAmount = SafeParseInt(data[i + 10], 5),
+                targetCount = SafeParseInt(data[i + 11], 1)
+            };
+            
+            effects.Add(effect);
+        }
+        
+        return effects;
+    }
+    
+    private List<PassiveCondition> ParsePassiveConditions(string[] data, int startIndex)
+    {
+        List<PassiveCondition> conditions = new List<PassiveCondition>();
+        
+        // 조건당 5개 필드
+        int fieldsPerCondition = 5;
+        
+        for (int i = startIndex; i < data.Length && i < startIndex + fieldsPerCondition; i += fieldsPerCondition)
+        {
+            if (i >= data.Length || string.IsNullOrWhiteSpace(data[i])) break;
+            
+            var conditionType = ParseEnum<PassiveConditionType>(data[i]);
+            if (conditionType == PassiveConditionType.None) break;
+            
+            PassiveCondition condition = new PassiveCondition
+            {
+                conditionType = conditionType,
+                threshold = SafeParseFloat(data[i + 1], 50f),
+                count = SafeParseInt(data[i + 2], 1),
+                requiredBuff = ParseEnum<BuffType>(data[i + 3]),
+                requiredElement = ParseEnum<ElementType>(data[i + 4])
+            };
+            
+            conditions.Add(condition);
+        }
+        
+        return conditions;
+    }
+    
+    private List<EvolutionCondition> ParseEvolutionConditions(string[] data, int startIndex)
+    {
+        List<EvolutionCondition> conditions = new List<EvolutionCondition>();
+        
+        // 조건당 8개 필드
+        int fieldsPerCondition = 8;
+        
+        for (int i = startIndex; i < data.Length; i += fieldsPerCondition)
+        {
+            if (i >= data.Length || string.IsNullOrWhiteSpace(data[i])) break;
+            if (i + fieldsPerCondition - 1 >= data.Length) break;
+            
+            var conditionType = ParseEnum<EvolutionConditionType>(data[i]);
+            if (conditionType == EvolutionConditionType.Always && conditions.Count > 0) break;
+            
+            EvolutionCondition condition = new EvolutionCondition
+            {
+                conditionType = conditionType,
+                statType = ParseEnum<StatType>(data[i + 1]),
+                statThreshold = SafeParseInt(data[i + 2], 20),
+                requiredElement = ParseEnum<ElementType>(data[i + 3]),
+                requiredCount = SafeParseInt(data[i + 4], 3),
+                goldAmount = SafeParseInt(data[i + 5], 30),
+                refreshCount = SafeParseInt(data[i + 6], 1),
+                soulCount = SafeParseInt(data[i + 7], 2)
+            };
+            
+            conditions.Add(condition);
+        }
+        
+        return conditions;
+    }
+
+    private string GetCharacterOutputPath(CharacterDataSO character)
+    {
+        string basePath = "";
+        
+        if (character.characterType == CharacterType.Spirit)
+        {
+            // Spirit 타입: 진화 여부에 따라 경로 분리
+            if (character.evolutionType == EvolutionType.None || 
+                character.evolutionType == EvolutionType.Swordsman ||
+                character.evolutionType == EvolutionType.Mage ||
+                character.evolutionType == EvolutionType.Researcher ||
+                character.evolutionType == EvolutionType.Negotiator)
+            {
+                basePath = spiritOutputPath;
+            }
+            else
+            {
+                basePath = evolutionOutputPath;
+            }
+        }
+        else // Follower
+        {
+            basePath = followerOutputPath;
+        }
+        
+        return $"{basePath}Character_{character.characterID}.asset";
+    }
+
+    // ============================================
+    // 유틸리티 함수들
+    // ============================================
+    
     private string[] ParseCSVLine(string line)
     {
         List<string> result = new List<string>();
@@ -284,120 +515,7 @@ public class CSVCharacterImporter : EditorWindow
         }
     }
 
-    private List<SkillEffect> ParseSkillEffects(string[] data, int startIndex)
-    {
-        List<SkillEffect> effects = new List<SkillEffect>();
-        
-        // 효과당 19개 필드 (grantElement까지)
-        int fieldsPerEffect = 19;
-        
-        for (int i = startIndex; i < data.Length; i += fieldsPerEffect)
-        {
-            // 최소한 effectType 필드는 있어야 함
-            if (i >= data.Length || string.IsNullOrWhiteSpace(data[i])) break;
-            
-            // 필요한 필드가 모두 있는지 확인
-            if (i + fieldsPerEffect - 1 >= data.Length) break;
-            
-            SkillEffect effect = new SkillEffect();
-            
-            effect.effectType = ParseEnum<SkillEffectType>(data[i]);
-            effect.damageCalcType = ParseEnum<DamageCalculationType>(data[i + 1]);
-            effect.flatValue = SafeParseInt(data[i + 2], 0);
-            effect.percentValue = SafeParseFloat(data[i + 3], 0f);
-            effect.percentBasedOn = ParseEnum<StatType>(data[i + 4]);
-            effect.buffType = ParseEnum<BuffType>(data[i + 5]);
-            effect.buffDuration = SafeParseInt(data[i + 6], 0);
-            effect.buffStack = SafeParseInt(data[i + 7], 1);
-            effect.statType = ParseEnum<StatType>(data[i + 8]);
-            effect.modifierType = ParseEnum<EStatModifier>(data[i + 9]);
-            effect.statChangeValue = SafeParseFloat(data[i + 10], 0f);
-            effect.isPermanent = ParseBool(data[i + 11]);
-            effect.specialEffect = ParseEnum<SpecialEffectType>(data[i + 12]);
-            effect.specialValue = SafeParseInt(data[i + 13], 0);
-            effect.specialFloatValue = SafeParseFloat(data[i + 14], 0f);
-            effect.affectAllAllies = ParseBool(data[i + 15]);
-            effect.affectSelf = ParseBool(data[i + 16]);
-            effect.targetPosition = SafeParseInt(data[i + 17], -1);
-            effect.grantElement = ParseEnum<ElementType>(data[i + 18]);
-            
-            effects.Add(effect);
-            
-            if (showDetailedLogs)
-            {
-                Debug.Log($"     효과 파싱: {effect.effectType} (버프:{effect.buffType}, 특수:{effect.specialEffect})");
-            }
-        }
-        
-        return effects;
-    }
-
-    private List<PassiveEffect> ParsePassiveEffects(string[] data, int startIndex)
-    {
-        List<PassiveEffect> effects = new List<PassiveEffect>();
-        
-        // 효과당 16개 필드 (affectAllAllies까지)
-        int fieldsPerEffect = 16;
-        
-        for (int i = startIndex; i < data.Length; i += fieldsPerEffect)
-        {
-            // 최소한 effectType 필드는 있어야 함
-            if (i >= data.Length || string.IsNullOrWhiteSpace(data[i])) break;
-            
-            // 필요한 필드가 모두 있는지 확인
-            if (i + fieldsPerEffect - 1 >= data.Length) break;
-            
-            PassiveEffect effect = new PassiveEffect();
-            
-            effect.effectType = ParseEnum<PassiveEffectType>(data[i]);
-            effect.statType = ParseEnum<StatType>(data[i + 1]);
-            effect.modifierType = ParseEnum<EStatModifier>(data[i + 2]);
-            effect.boostValue = SafeParseFloat(data[i + 3], 0f);
-            effect.requiresCondition = ParseBool(data[i + 4]);
-            
-            // 조건 파싱 (requiresCondition이 true일 때만)
-            if (effect.requiresCondition)
-            {
-                effect.condition = new SkillCondition
-                {
-                    conditionType = ParseEnum<ConditionType>(data[i + 5]),
-                    comparison = ParseEnum<ComparisonType>(data[i + 6]),
-                    value = SafeParseInt(data[i + 7], 0),
-                    requiredBuff = ParseEnum<BuffType>(data[i + 8]),
-                    minAlliesAlive = SafeParseInt(data[i + 9], 0),
-                    maxAlliesAlive = SafeParseInt(data[i + 10], 99)
-                };
-            }
-            
-            effect.specialEffect = ParseEnum<SpecialEffectType>(data[i + 11]);
-            effect.specialValue = SafeParseFloat(data[i + 12], 0f);
-            effect.grantElement = ParseEnum<ElementType>(data[i + 13]);
-            effect.targetPosition = SafeParseInt(data[i + 14], -1);
-            effect.affectAllAllies = ParseBool(data[i + 15]);
-            
-            effects.Add(effect);
-            
-            if (showDetailedLogs)
-            {
-                Debug.Log($"     효과 파싱: {effect.effectType} (스탯:{effect.statType}, 특수:{effect.specialEffect})");
-            }
-        }
-        
-        return effects;
-    }
-
-    private bool showDetailedLogs = false;
-
-    private bool ParseBool(string value)
-    {
-        if (string.IsNullOrWhiteSpace(value))
-            return false;
-        
-        string trimmed = value.Trim().ToUpper();
-        return trimmed == "TRUE" || trimmed == "1" || trimmed == "YES";
-    }
-
-    private int SafeParseInt(string value, int defaultValue = 0)
+    private int SafeParseInt(string value, int defaultValue = 1)
     {
         if (string.IsNullOrWhiteSpace(value))
             return defaultValue;
@@ -405,11 +523,10 @@ public class CSVCharacterImporter : EditorWindow
         if (int.TryParse(value.Trim(), out int result))
             return result;
         
-        Debug.LogWarning($"Failed to parse int: '{value}', using default: {defaultValue}");
         return defaultValue;
     }
 
-    private float SafeParseFloat(string value, float defaultValue = 0f)
+    private float SafeParseFloat(string value, float defaultValue = 1f)
     {
         if (string.IsNullOrWhiteSpace(value))
             return defaultValue;
@@ -417,7 +534,6 @@ public class CSVCharacterImporter : EditorWindow
         if (float.TryParse(value.Trim(), out float result))
             return result;
         
-        Debug.LogWarning($"Failed to parse float: '{value}', using default: {defaultValue}");
         return defaultValue;
     }
 

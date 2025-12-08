@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 using Systems.Managers;
+using TMPro;
 
 /// <summary>
 /// 배틀 캐릭터 UI (Pooling 사용)
@@ -9,14 +10,17 @@ using Systems.Managers;
 public class BattleCharacterUI : MonoBehaviour, IPoolable
 {
     [Header("UI References")]
-    public Text hpText;
-    public Text spdText;
+    public TextMeshProUGUI hpText;
+    public TextMeshProUGUI spdText;
+    public TextMeshProUGUI atkText;
     public Transform buffIconContainer;
     public GameObject buffIconPrefab;
     
     [Header("Settings")]
     public Vector3 uiOffset = new Vector3(0, 1.5f, 0); // 캐릭터 위 오프셋
     public int maxBuffIcons = 3; // 최대 버프 아이콘 수
+
+    public Image[] imsiBuffs; // 임시로 여기에 일단 여기에 배치함
     
     // 캐릭터 참조
     private CharacterInstance characterData;
@@ -101,7 +105,7 @@ public class BattleCharacterUI : MonoBehaviour, IPoolable
         // HP 표시
         if (hpText != null)
         {
-            hpText.text = $"HP:{characterData.currentHealth}";
+            hpText.text = $"{characterData.currentHealth}";
             
             // 체력에 따라 색상 변경 (선택사항)
             float healthPercent = characterData.healthPercent;
@@ -122,7 +126,13 @@ public class BattleCharacterUI : MonoBehaviour, IPoolable
         // SPD 표시
         if (spdText != null)
         {
-            spdText.text = $"SPD:{characterData.currentSpeed}";
+            spdText.text = $"{characterData.currentSpeed}";
+        }
+
+        // ATK 표시
+        if (atkText != null)
+        {
+            atkText.text = $"{characterData.currentAttack}";
         }
     }
     
@@ -141,13 +151,10 @@ public class BattleCharacterUI : MonoBehaviour, IPoolable
             
             // 아이콘 색상 설정
             Image iconImage = iconObj.GetComponent<Image>();
-            if (iconImage != null)
-            {
-                iconImage.color = GetBuffColor(buff.type);
-            }
+            iconImage = GetBuffImage(buff.type);
             
             // 스택 표시
-            Text stackText = iconObj.GetComponentInChildren<Text>();
+            TextMeshProUGUI stackText = iconObj.GetComponentInChildren<TextMeshProUGUI>();
             if (stackText != null && buff.stack > 1)
             {
                 stackText.text = buff.stack.ToString();
@@ -166,17 +173,17 @@ public class BattleCharacterUI : MonoBehaviour, IPoolable
         buffIcons.Clear();
     }
     
-    private Color GetBuffColor(BuffType type)
+    private Image GetBuffImage(BuffType type)
     {
         switch (type)
         {
-            case BuffType.Freeze: return new Color(0.5f, 0.8f, 1f);
-            case BuffType.Burn: return new Color(1f, 0.4f, 0.2f);
-            case BuffType.Lightning: return new Color(1f, 1f, 0.3f);
-            case BuffType.Soul: return new Color(0.7f, 0.5f, 0.9f);
-            case BuffType.Madness: return new Color(1f, 0.2f, 0.2f);
-            case BuffType.Stun: return new Color(0.5f, 0.5f, 0.5f);
-            default: return Color.white;
+            case BuffType.Freeze: return imsiBuffs[0];
+            case BuffType.Burn: return imsiBuffs[1];
+            case BuffType.Lightning: return imsiBuffs[2];
+            case BuffType.Soul: return imsiBuffs[3];
+            case BuffType.Madness: return imsiBuffs[4];
+            case BuffType.Stun: return imsiBuffs[5];
+            default: return imsiBuffs[6];
         }
     }
 

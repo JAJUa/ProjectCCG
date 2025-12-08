@@ -9,6 +9,7 @@ public class ShopCharacterSprite : MonoBehaviour, IPoolable
     [Header("Components")]
     public SpriteRenderer spriteRenderer;
     public BoxCollider2D boxCollider;
+    public Animator animator;
     
     // 상태
     public enum CharacterState
@@ -44,6 +45,9 @@ public class ShopCharacterSprite : MonoBehaviour, IPoolable
         
         if (boxCollider == null)
             boxCollider = GetComponent<BoxCollider2D>();
+            
+        if (animator == null)
+            animator = GetComponent<Animator>();
         
         mainCamera = Camera.main;
     }
@@ -56,6 +60,8 @@ public class ShopCharacterSprite : MonoBehaviour, IPoolable
         
         if (boxCollider != null)
             boxCollider.enabled = true;
+            
+        if (animator != null) animator.enabled = false;
     }
 
     // ============================================
@@ -70,19 +76,28 @@ public class ShopCharacterSprite : MonoBehaviour, IPoolable
         visualManager = manager;
         poolTag = tag;
         
-        // 스프라이트 설정
+        // 1. 기본 스프라이트 설정
         if (characterData.dataSource != null && characterData.dataSource.resources.characterSprite != null)
         {
             spriteRenderer.sprite = characterData.dataSource.resources.characterSprite;
         }
         
-        // Collider 크기 자동 조정
+        // 2. 애니메이터 설정
+        if (characterData.dataSource != null && characterData.dataSource.resources.animatorController != null)
+        {
+            animator.runtimeAnimatorController = characterData.dataSource.resources.animatorController;
+            animator.enabled = true;
+        }
+        else
+        {
+            animator.enabled = false;
+        }
+        
+        // Collider 크기 자동 조정 (애니메이션 첫 프레임 기준 혹은 기본 스프라이트 기준)
         if (boxCollider != null && spriteRenderer.sprite != null)
         {
             boxCollider.size = spriteRenderer.sprite.bounds.size;
         }
-        
-        // UI 생성 연결은 ShopVisualManager에서 처리
         
         Debug.Log($"[ShopChar] {characterData.name} 초기화 (State: {state}, Slot: {slot})");
     }
@@ -128,6 +143,13 @@ public class ShopCharacterSprite : MonoBehaviour, IPoolable
         
         // 렌더링 순서를 최상단으로
         spriteRenderer.sortingOrder = 100;
+        
+        // 드래그 애니메이션 (선택사항: 드래그 시 대롱대롱 매달리는 모션 등)
+        if (animator.enabled)
+        {
+             // 만약 "Drag"라는 Bool 파라미터나 Trigger가 있다면 사용
+             // animator.SetBool("IsDragging", true);
+        }
         
         Debug.Log($"[ShopChar] 드래그 시작: {characterData.name} (Slot: {slotIndex})");
     }

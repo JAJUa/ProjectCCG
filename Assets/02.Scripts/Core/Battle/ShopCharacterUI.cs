@@ -1,6 +1,7 @@
 using UnityEngine;
 using UnityEngine.UI;
 using Systems.Managers;
+using TMPro;
 
 /// <summary>
 /// 상점/편성 캐릭터 UI 오버레이 (Pooling 사용)
@@ -8,10 +9,12 @@ using Systems.Managers;
 public class ShopCharacterUI : MonoBehaviour, IPoolable
 {
     [Header("UI References")]
-    public Text priceText;     // 가격 (상점 캐릭터만)
-    public Text hpText;        // HP
-    public Text spdText;       // SPD
-    public Text nameText;      // 이름 (선택사항)
+    public GameObject pricePanel;
+    public TextMeshProUGUI priceText;     // 가격 (상점 캐릭터만)
+    public TextMeshProUGUI hpText;        // HP
+    public TextMeshProUGUI spdText;       // SPD
+    public TextMeshProUGUI atkText;       // SPD
+    //public Text nameText;      // 이름 (선택사항)
     
     [Header("Settings")]
     public Vector3 uiOffset = new Vector3(0, 1f, 0); // 캐릭터 위 오프셋
@@ -106,12 +109,14 @@ public class ShopCharacterUI : MonoBehaviour, IPoolable
         {
             if (state == ShopCharacterSprite.CharacterState.InShop)
             {
+                pricePanel.SetActive(true);
                 priceText.gameObject.SetActive(true);
                 priceText.text = $"{characterData.buyCost}G";
                 priceText.color = Color.yellow;
             }
             else
             {
+                pricePanel.SetActive(false);
                 priceText.gameObject.SetActive(false);
             }
         }
@@ -119,20 +124,26 @@ public class ShopCharacterUI : MonoBehaviour, IPoolable
         // HP
         if (hpText != null)
         {
-            hpText.text = $"HP:{characterData.currentHealth}";
+            hpText.text = $"{characterData.currentHealth}";
         }
         
         // SPD
         if (spdText != null)
         {
-            spdText.text = $"SPD:{characterData.currentSpeed}";
+            spdText.text = $"{characterData.currentSpeed}";
+        }
+
+        // ATK
+        if (atkText != null)
+        {
+            atkText.text = $"{characterData.currentAttack}";
         }
         
         // 이름
-        if (nameText != null)
-        {
-            nameText.text = characterData.name;
-        }
+        //if (nameText != null)
+        //{
+        //    nameText.text = characterData.name;
+        //}
         
         // 표시 여부 결정
         bool shouldShow = (state == ShopCharacterSprite.CharacterState.InShop && showInShop) ||
